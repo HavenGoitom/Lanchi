@@ -23,7 +23,6 @@ type SosReport = {
   traffic?: { name?: string; phone?: string; address?: string };
   deliveries?: Array<{ type: string; name?: string; phone?: string; status: string }>;
 };
-type Question = { id: string; category?: string; question?: string; understandThisQuestion?: string; statement?: string; answer?: boolean; explanation?: string };
 type EvidenceItem = { id: string; kind: string; url: string; createdAt: string; lat?: number | null; lng?: number | null };
 type Professional = { name: string; type: string; phone: string; address: string; subCity: string; sourceUrl: string };
 type DriverReport = { id: string; platform: string; plateNumber: string; driverName: string; description: string; status: string; createdAt: string };
@@ -408,11 +407,13 @@ function TelegramPage({ user }: { user: User }) {
 type ChatMessage = { role: "user" | "assistant"; text: string };
 function ChatPage() {
   const { t, language } = useLanguage();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const location = useLocation();
+  const seed = (location.state as { sessionId?: string; intro?: string } | null) ?? null;
+  const [messages, setMessages] = useState<ChatMessage[]>(seed?.intro ? [{ role: "assistant", text: seed.intro }] : []);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [sessionId, setSessionId] = useState<string>();
+  const [sessionId, setSessionId] = useState<string | undefined>(seed?.sessionId);
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
   async function sendMessage(text = input) {
@@ -440,39 +441,94 @@ function ChatPage() {
   return <div className="page-stack chat-page"><div className="chat-title"><div><div className="eyebrow">{t("chat.eyebrow")}</div><h1>{t("chat.title")}</h1><p>{t("chat.subtitle")}</p></div></div><section className="chat-panel"><div className="chat-scroll"><div className="chat-greeting"><div className="chat-character"><Mekta mood={busy ? "thinking" : messages.length ? "replying" : "idle"} /></div><div className="greeting-bubble"><span className="eyebrow">{t("chat.companionLabel")}</span><p>{greeting}</p></div></div>{messages.length === 0 && <div className="suggestion-wrap"><div className="suggestion-label">{t("chat.startLabel")}</div><div className="suggestions">{suggestions.map((chip) => <button key={chip} onClick={() => void sendMessage(chip)}>{chip} <ArrowRight size={13} /></button>)}</div></div>}{messages.map((message, index) => <div key={`${index}-${message.role}`} className={`chat-message ${message.role === "user" ? "from-user" : "from-mekta"}`}>{message.role === "assistant" && <span className="mini-mekta"><Mekta size="small" mood="replying" /></span>}<p>{message.text}</p></div>)}{busy && <div className="chat-message from-mekta"><span className="mini-mekta"><Mekta size="small" mood="thinking" /></span><span className="typing-dots"><i /><i /><i /></span></div>}<div ref={endRef} /></div>{error && <Notice tone="error" onClose={() => setError("")}>{error}</Notice>}<form className="chat-compose" onSubmit={(event) => { event.preventDefault(); void sendMessage(); }}><button type="button" className="compose-plus" aria-label={t("chat.composeTitle")} title={t("chat.composeTitle")}><Plus size={20} /></button><input value={input} onChange={(event) => setInput(event.target.value)} placeholder={t(`chat.placeholder${chatSuffix}`)} aria-label={t("chat.sendAria")} /><button className="send-button" type="submit" disabled={!input.trim() || busy} aria-label={t("chat.sendAria")}><Send size={18} /></button></form><div className="chat-footnote"><ShieldCheck size={14} /> {t("chat.footnote")}</div></section></div>;
 }
 
+type AssessmentQuestion = { id: string; cat: string; text: string };
+type AssessmentResult = {
+  overall: number;
+  level: string;
+  hitsTotal: number | null;
+  hitsPositive: boolean;
+  categories: Record<string, number>;
+  levels: Record<string, string>;
+  danger: boolean;
+  highRisk: boolean;
+};
+const ASSESSMENT_CATEGORIES = ["physical", "emotional", "threats", "control", "sexual", "fear", "safety"];
+function assessmentLevelKey(level: string): "none" | "some" | "clear" | "strong" {
+  if (level === "No clear signs") return "none";
+  if (level === "Some signs") return "some";
+  if (level === "Clear signs") return "clear";
+  return "strong";
+}
+
 function LearnPage() {
   const { t, language } = useLanguage();
-  const [module, setModule] = useState<"risk" | "myths">("risk");
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState<boolean | null>(null);
-  const [showExplanation, setShowExplanation] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
   const [error, setError] = useState("");
-  const [score, setScore] = useState(0);
-  const [complete, setComplete] = useState(false);
-  const loadQuestions = useCallback(async () => {
-    setLoading(true); setError(""); setSelected(null); setShowExplanation(false); setIndex(0); setScore(0); setComplete(false);
+
+  // Risk-awareness check (35 questions) state
+  const [assessQuestions, setAssessQuestions] = useState<AssessmentQuestion[]>([]);
+  const [assessIndex, setAssessIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [assessLoading, setAssessLoading] = useState(true);
+  const [assessBusy, setAssessBusy] = useState(false);
+  const [assessResult, setAssessResult] = useState<AssessmentResult | null>(null);
+  const [assessReply, setAssessReply] = useState("");
+  const [assessSessionId, setAssessSessionId] = useState<string>();
+
+  const loadAssessment = useCallback(async () => {
+    setAssessLoading(true); setError("");
     try {
-      const data = await api<{ questions: Question[] }>(`/api/questionnaire/${module}?language=${language}`);
-      setQuestions(data.questions);
+      const data = await api<{ questions: AssessmentQuestion[] }>(`/api/questionnaire/assessment?language=${language}`);
+      setAssessQuestions(data.questions);
+      setAssessIndex(0); setAnswers({}); setAssessResult(null); setAssessReply(""); setAssessSessionId(undefined);
     } catch (err) { setError(friendlyError(err)); }
-    finally { setLoading(false); }
-  }, [language, module]);
-  useEffect(() => { void loadQuestions(); }, [loadQuestions]);
-  const question = questions[index];
-  const copy = { eyebrow: t("learn.eyebrow"), title: t("learn.title"), description: t("learn.description"), risk: t("learn.risk"), myths: t("learn.myths"), true: t("learn.true"), false: t("learn.false"), skip: t("learn.skip"), next: t("learn.next"), finish: t("learn.finish"), restart: t("learn.restart"), done: t("learn.done") };
-  const answered = (answer: boolean) => {
-    if (selected !== null) return;
-    setSelected(answer);
-    setShowExplanation(true);
-    if (module === "myths" && answer === question?.answer) setScore((current) => current + 1);
+    finally { setAssessLoading(false); }
+  }, [language]);
+
+  useEffect(() => { void loadAssessment(); }, [loadAssessment]);
+
+  const copy = { eyebrow: t("learn.eyebrow"), title: t("learn.title"), description: t("learn.description"), next: t("learn.next"), finish: t("learn.finish"), restart: t("learn.restart") };
+
+  const assessQuestion = assessQuestions[assessIndex];
+  const isLastAssess = assessIndex >= assessQuestions.length - 1;
+  const answeredCount = Object.keys(answers).length;
+  const chooseAnswer = (value: number) => {
+    if (!assessQuestion) return;
+    setAnswers((current) => ({ ...current, [assessQuestion.id]: value }));
   };
-  const next = () => {
-    if (index >= questions.length - 1) setComplete(true);
-    else { setIndex((current) => current + 1); setSelected(null); setShowExplanation(false); }
+  const submitAssessment = async () => {
+    setAssessBusy(true); setError("");
+    try {
+      const data = await api<{ result: AssessmentResult; sessionId: string; reply: string }>("/api/questionnaire/assessment", {
+        method: "POST",
+        body: JSON.stringify({ answers, language }),
+      });
+      setAssessResult(data.result); setAssessReply(data.reply); setAssessSessionId(data.sessionId);
+    } catch (err) { setError(friendlyError(err)); }
+    finally { setAssessBusy(false); }
   };
-  return <div className="page-stack"><div className="learn-title"><PageTitle eyebrow={copy.eyebrow} title={copy.title} description={copy.description} /></div><div className="quiz-tabs"><button className={module === "risk" ? "active" : ""} onClick={() => setModule("risk")}><ShieldCheck size={17} /> {copy.risk}</button><button className={module === "myths" ? "active" : ""} onClick={() => setModule("myths")}><CircleHelp size={17} /> {copy.myths}</button></div>{error && <Notice tone="error">{error}</Notice>}{loading ? <div className="surface-card quiz-loading"><div className="loading-mark"><BrandMark size={42} /></div><span>{t("learn.preparing")}</span></div> : complete ? <section className="surface-card completion-card"><div className="completion-star">✦</div><h2>{copy.done}</h2>{module === "myths" && <p>{t("learn.score", { score, total: questions.length })}</p>}<ActionButton className="button-primary" onClick={() => void loadQuestions()}>{copy.restart} <ArrowRight size={15} /></ActionButton></section> : question ? <section className="surface-card quiz-card"><div className="quiz-progress"><span>{String(index + 1).padStart(2, "0")} <i>/</i> {String(questions.length).padStart(2, "0")}</span><div><span style={{ width: `${((index + 1) / questions.length) * 100}%` }} /></div><span className="quiz-kind">{module === "risk" ? question.category : t("learn.reflect")}</span></div><motion.div key={`${module}-${question.id}-${language}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="quiz-question"><div className="quiz-spark">✦</div><h2>{module === "risk" ? question.question : question.statement}</h2>{module === "risk" && <p className="quiz-understand">{question.understandThisQuestion}</p>}</motion.div>{module === "myths" ? <div className="answer-options"><button className={selected === true ? question.answer ? "correct" : "incorrect" : ""} disabled={selected !== null} onClick={() => answered(true)}><span className="answer-letter">T</span>{copy.true}</button><button className={selected === false ? question.answer === false ? "correct" : "incorrect" : ""} disabled={selected !== null} onClick={() => answered(false)}><span className="answer-letter">F</span>{copy.false}</button></div> : <div className="answer-options"><button className={selected === true ? "selected-answer" : ""} disabled={selected !== null} onClick={() => answered(true)}><span className="answer-letter">✓</span>{t("learn.yes")}</button><button className={selected === false ? "selected-answer" : ""} disabled={selected !== null} onClick={() => answered(false)}><span className="answer-letter">—</span>{t("learn.notSure")}</button></div>}{showExplanation && <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} className="explanation-box"><Sparkles size={17} /><p>{module === "myths" ? question.explanation : question.understandThisQuestion}</p></motion.div>}<div className="quiz-controls">{index > 0 && <button className="button-quiet" onClick={() => { setIndex((i) => i - 1); setSelected(null); setShowExplanation(false); }}><ChevronLeft size={16} /> {t("learn.back")}</button>}<span>{selected !== null ? t("learn.takeYourTime") : t("learn.canSkip")}</span><ActionButton className="button-primary" onClick={next}>{selected === null && index < questions.length - 1 ? copy.skip : index === questions.length - 1 ? copy.finish : copy.next} <ArrowRight size={15} /></ActionButton></div></section> : <div className="surface-card empty-block">{t("learn.noQuestions")}</div>}<p className="gentle-note"><Heart size={15} /> {t("learn.disclaimer")}</p></div>;
+
+  const assessmentBody = assessLoading ? (
+    <div className="surface-card quiz-loading"><div className="loading-mark"><BrandMark size={42} /></div><span>{t("learn.assessLoading")}</span></div>
+  ) : assessResult ? (
+    <section className="surface-card quiz-card">
+      <div className="assess-result-head"><div className="assess-overall"><div className="assess-score">{assessResult.overall.toFixed(1)} <small>/ 5</small></div><span className={`level-pill ${assessmentLevelKey(assessResult.level)}`}>{t(`learn.level.${assessmentLevelKey(assessResult.level)}`)}</span></div></div>
+      {assessResult.danger && <div className="danger-banner"><Siren size={16} /><p>{t("learn.dangerNotice")}</p></div>}
+      <div className="result-rows">{ASSESSMENT_CATEGORIES.filter((cat) => assessResult.levels[cat]).map((cat) => <div className="result-row" key={cat}><b>{t(`learn.cat.${cat}`)}</b><span className={`level-pill ${assessmentLevelKey(assessResult.levels[cat])}`}>{t(`learn.level.${assessmentLevelKey(assessResult.levels[cat])}`)}</span></div>)}</div>
+      {assessReply && <div className="assess-reply">{assessReply}</div>}
+      <div className="assess-actions"><button className="button-primary" onClick={() => navigate("/mekta", { state: { sessionId: assessSessionId, intro: assessReply } })}>{t("learn.keepTalking")} <ArrowRight size={15} /></button><button className="button-quiet" onClick={() => void loadAssessment()}>{copy.restart}</button></div>
+      <p className="gentle-note assess-note"><Heart size={15} /> {t("learn.assessSelfCheckNote")}</p>
+    </section>
+  ) : assessQuestion ? (
+    <section className="surface-card quiz-card">
+      <div className="quiz-progress"><span>{String(assessIndex + 1).padStart(2, "0")} <i>/</i> {String(assessQuestions.length).padStart(2, "0")}</span><div><span style={{ width: `${((assessIndex + 1) / assessQuestions.length) * 100}%` }} /></div><span className="quiz-kind">{t(`learn.cat.${assessQuestion.cat}`)}</span></div>
+      <motion.div key={`assess-${assessQuestion.id}-${language}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="quiz-question"><div className="quiz-spark">✦</div><h2>{assessQuestion.text}</h2><p className="quiz-understand">{t("learn.scaleHint")}</p></motion.div>
+      <div className="scale-options">{[1, 2, 3, 4, 5].map((value) => <button key={value} className={answers[assessQuestion.id] === value ? "selected-answer" : ""} onClick={() => chooseAnswer(value)}><span>{t(`learn.scale.${value}`)}</span><span className="scale-dots">{[1, 2, 3, 4, 5].map((dot) => <i key={dot} className={dot <= value ? "on" : ""} />)}</span></button>)}</div>
+      <div className="quiz-controls">{assessIndex > 0 && <button className="button-quiet" onClick={() => setAssessIndex((current) => current - 1)}><ChevronLeft size={16} /> {t("learn.back")}</button>}<span>{answeredCount}/{assessQuestions.length}</span>{isLastAssess ? <ActionButton className="button-primary" disabled={assessBusy || answers[assessQuestion.id] === undefined} onClick={() => void submitAssessment()}>{assessBusy ? t("auth.busy") : copy.finish} <ArrowRight size={15} /></ActionButton> : <ActionButton className="button-primary" disabled={answers[assessQuestion.id] === undefined} onClick={() => setAssessIndex((current) => current + 1)}>{copy.next} <ArrowRight size={15} /></ActionButton>}</div>
+    </section>
+  ) : <div className="surface-card empty-block">{t("learn.noQuestions")}</div>;
+
+  return <div className="page-stack"><div className="learn-title"><PageTitle eyebrow={copy.eyebrow} title={copy.title} description={copy.description} /><span className="tag tag-lilac">{t("learn.risk")}</span></div>{error && <Notice tone="error">{error}</Notice>}{assessmentBody}<p className="gentle-note"><Heart size={15} /> {t("learn.disclaimer")}</p></div>;
 }
 
 function ToolsPage() {

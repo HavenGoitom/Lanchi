@@ -10,3 +10,5 @@ chatRoutes.post("/", ai.postChat);
 export const questionnaireRoutes = Router();
 questionnaireRoutes.get("/risk", ai.getRisk);
 questionnaireRoutes.get("/myths", ai.getMyths);
+questionnaireRoutes.get("/assessment", ai.getAssessment);
+questionnaireRoutes.post("/assessment", ai.postAssessment);

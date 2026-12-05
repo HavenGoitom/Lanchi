@@ -9,6 +9,8 @@ export interface ChatSessionDoc extends Document {
   userId: Types.ObjectId;
   sessionId: string;
   messages: ChatMessage[];
+  /** Self-check result attached to this conversation, so later turns keep context. */
+  result?: unknown;
 }
 
 const schema = new Schema<ChatSessionDoc>(
@@ -21,6 +23,7 @@ const schema = new Schema<ChatSessionDoc>(
         content: { type: String, required: true },
       },
     ],
+    result: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true }
 );
