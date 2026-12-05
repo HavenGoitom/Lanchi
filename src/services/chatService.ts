@@ -2,10 +2,23 @@ import { randomUUID } from "crypto";
 import { ChatSession } from "../models/ChatSession";
 import { AppError } from "../utils/errors";
 import { generateText, GeminiRateLimitError } from "./geminiService";
+import { buildDirectoryContext } from "./mentalHealthService";
 import { getResearchText } from "./papersService";
 import { LANGUAGE_LABELS, type Language } from "../utils/language";
 
-const SYSTEM = `You are a warm, non-judgmental support companion for survivors of gender-based violence in Ethiopia. Base answers on the research below. Gently address guilt, shame and stigma. Never blame the survivor. You are not a therapist and don't diagnose. If the user mentions immediate danger or self-harm, tell them to use the SOS button or call emergency numbers. Keep replies short and simple. RESEARCH: `;
+const SYSTEM = `You are a warm, non-judgmental support companion for survivors of gender-based violence in Ethiopia. Base answers on the research below. Gently address guilt, shame and stigma. Never blame the survivor. You are not a therapist and don't diagnose. If the user mentions immediate danger or self-harm, tell them to use the SOS button or call emergency numbers. Keep replies short and simple. You may only mention mental health facilities that appear in the directory provided to you; never invent doctors, facilities, phone numbers, prices, availability or services. RESEARCH: `;
+
+// Only inject the directory when the conversation is about mental health, so
+// ordinary emotional conversations are not pushed toward a referral.
+const MENTAL_HEALTH_INTENT =
+  /\b(depress|anxiet|anxious|trauma|emotional|mental health|therapist|therapy|psychiatr|psycholog|counsel|distress|suicid|self[- ]?harm|hopeless|overwhelm|grief|panic|insomnia)\b/i;
+
+async function buildDirectorySection(message: string): Promise<string> {
+  if (!MENTAL_HEALTH_INTENT.test(message)) return "";
+  const directory = await buildDirectoryContext();
+  if (!directory) return "";
+  return `\n\nMENTAL HEALTH DIRECTORY (these are the only facilities that exist; use ONLY these, never invent contacts):\n${directory}\n\nWhen the user mentions depression, anxiety, trauma, emotional distress or wants to speak to a psychiatrist or psychologist, you may suggest 1-3 facilities from the list above that best match their need and location. If they ask for a psychologist, prefer psychology/counselling entries; if they ask for a psychiatrist, prefer psychiatry entries. Always include the facility name, location and phone number exactly as listed. Never promise availability, prices or appointments. Do not force a referral when the user only wants to talk. If the user seems in immediate danger or describes self-harm, prioritise immediate safety and emergency services instead of the directory.`;
+}
 
 const FALLBACK_REPLIES: Record<Language, string> = {
   english: "I am here with you. Can you tell me a little more about what you need right now?",
@@ -40,7 +53,8 @@ export async function chat(opts: {
     .join("\n");
 
   const responseLanguage = LANGUAGE_LABELS[language];
-  const prompt = `${SYSTEM}Respond only in ${responseLanguage}, regardless of the language used in conversation history. ${research}\n\nConversation:\n${history}\nUser: ${opts.message}\nAssistant:`;
+  const directorySection = await buildDirectorySection(opts.message);
+  const prompt = `${SYSTEM}${directorySection} Respond only in ${responseLanguage}, regardless of the language used in conversation history. ${research}\n\nConversation:\n${history}\nUser: ${opts.message}\nAssistant:`;
 
   let reply: string;
   try {

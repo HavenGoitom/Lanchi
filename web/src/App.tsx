@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bell, BookOpen, Check, ChevronLeft,
-  ChevronRight, CircleHelp, ClipboardList, Clock3, CloudUpload, Compass, FileAudio2, FileImage,
+  ChevronRight, CircleHelp, ClipboardList, Clock3, CloudUpload, Compass, Copy, FileAudio2, FileImage,
   Heart, Home, LogOut, Menu, MessageCircle, Mic2, Paperclip, Phone, Plus, Search,
   Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, Trash2, UsersRound, X,
 } from "lucide-react";
@@ -27,6 +27,13 @@ type Question = { id: string; category?: string; question?: string; understandTh
 type EvidenceItem = { id: string; kind: string; url: string; createdAt: string; lat?: number | null; lng?: number | null };
 type Professional = { name: string; type: string; phone: string; address: string; subCity: string; sourceUrl: string };
 type DriverReport = { id: string; platform: string; plateNumber: string; driverName: string; description: string; status: string; createdAt: string };
+type MentalHealthFacility = {
+  id: string; facilityName: string; facilityCategory: string; description: string;
+  city: string; subCity: string; specificLocation: string;
+  phoneNumbers: string[]; services: string[]; sourceUrl: string;
+  verificationStatus: string; lastVerifiedAt: string | null; createdAt: string; updatedAt: string;
+};
+const FACILITY_CATEGORY_KEYS = ["psychiatric_hospital", "psychiatry", "psychology", "counselling", "psychotherapy", "rehabilitation", "mental_health", "general_hospital"];
 
 function ActionButton({
   children, type = "button", className = "", onClick, disabled,
@@ -473,8 +480,9 @@ function ToolsPage() {
   const { pathname } = useLocation();
   if (pathname.endsWith("/evidence")) return <EvidencePage />;
   if (pathname.endsWith("/professionals")) return <ProfessionalsPage />;
+  if (pathname.endsWith("/directory")) return <DirectoryPage />;
   if (pathname.endsWith("/drivers")) return <DriverReportsPage />;
-  return <div className="page-stack"><PageTitle eyebrow={t("tools.eyebrow")} title={t("tools.title")} description={t("tools.description")} /><div className="tools-grid"><ToolCard to="/tools/evidence" icon={<FileImage size={20} />} title={t("tools.evidenceTitle")} text={t("tools.evidenceText")} tint="purple" /><ToolCard to="/tools/professionals" icon={<Compass size={20} />} title={t("tools.profTitle")} text={t("tools.profText")} tint="blue" /><ToolCard to="/tools/drivers" icon={<ShieldCheck size={20} />} title={t("tools.driversTitle")} text={t("tools.driversText")} tint="plum-bg" /><ToolCard to="/account" icon={<Settings size={20} />} title={t("tools.settingsTitle")} text={t("tools.settingsText")} tint="gold" /></div><div className="resource-banner"><div className="resource-icon"><Heart size={22} /></div><div><b>{t("tools.bannerTitle")}</b><p>{t("tools.bannerBody")}</p></div><Link to="/home" className="button-quiet">{t("tools.bannerCta")} <ArrowRight size={15} /></Link></div></div>;
+  return <div className="page-stack"><PageTitle eyebrow={t("tools.eyebrow")} title={t("tools.title")} description={t("tools.description")} /><div className="tools-grid"><ToolCard to="/tools/evidence" icon={<FileImage size={20} />} title={t("tools.evidenceTitle")} text={t("tools.evidenceText")} tint="purple" /><ToolCard to="/tools/professionals" icon={<Compass size={20} />} title={t("tools.profTitle")} text={t("tools.profText")} tint="blue" /><ToolCard to="/tools/directory" icon={<Heart size={20} />} title={t("tools.directoryTitle")} text={t("tools.directoryText")} tint="purple" /><ToolCard to="/tools/drivers" icon={<ShieldCheck size={20} />} title={t("tools.driversTitle")} text={t("tools.driversText")} tint="plum-bg" /><ToolCard to="/account" icon={<Settings size={20} />} title={t("tools.settingsTitle")} text={t("tools.settingsText")} tint="gold" /></div><div className="resource-banner"><div className="resource-icon"><Heart size={22} /></div><div><b>{t("tools.bannerTitle")}</b><p>{t("tools.bannerBody")}</p></div><Link to="/home" className="button-quiet">{t("tools.bannerCta")} <ArrowRight size={15} /></Link></div></div>;
 }
 
 function ToolCard({ to, icon, title, text, tint }: { to: string; icon: ReactNode; title: string; text: string; tint: string }) {
@@ -551,6 +559,43 @@ function ProfessionalsPage() {
     finally { setBusy(false); }
   }
   return <div className="page-stack"><PageTitle eyebrow={t("prof.eyebrow")} title={t("prof.title")} description={t("prof.description")} /><form className="search-bar surface-card" onSubmit={(event) => void search(event)}><Search size={19} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("prof.placeholder")} aria-label={t("prof.searchAria")} /><ActionButton className="button-primary" type="submit" disabled={busy}>{busy ? t("prof.searching") : t("prof.search")} <ArrowRight size={15} /></ActionButton></form>{error && <Notice tone="error">{error}</Notice>}<div className="source-note"><Sparkles size={15} /> {t("prof.sourceNote")}</div>{items.length ? <div className="professional-list">{items.map((item, index) => <article key={`${item.name}-${index}`} className="surface-card professional-card"><div className="professional-avatar">{item.type.toLowerCase().includes("psychi") ? <Heart size={20} /> : <MessageCircle size={20} />}</div><div className="professional-details"><span className="tag tag-lilac">{item.type}</span><h3>{item.name}</h3><p>{[item.address, item.subCity].filter(Boolean).join(" · ") || t("prof.defaultLocation")}</p>{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">{t("prof.viewSource")} <ArrowRight size={13} /></a>}</div><a className="call-professional" href={`tel:${item.phone}`}><Phone size={16} /> {item.phone}</a></article>)}</div> : <div className="surface-card empty-block"><div className="empty-icon"><Compass size={20} /></div><b>{busy ? t("prof.looking") : t("prof.emptyTitle")}</b><p>{busy ? t("prof.moment") : t("prof.emptyBody")}</p></div>}</div>;
+}
+
+function DirectoryPage() {
+  const { t } = useLanguage();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [items, setItems] = useState<MentalHealthFacility[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+  const load = useCallback(async (nextQuery: string, nextCategory: string) => {
+    setBusy(true); setError("");
+    try {
+      const params = new URLSearchParams();
+      if (nextQuery) params.set("q", nextQuery);
+      if (nextCategory) params.set("category", nextCategory);
+      const suffix = params.toString();
+      const data = await api<{ facilities: MentalHealthFacility[] }>(`/api/mental-health${suffix ? `?${suffix}` : ""}`);
+      setItems(data.facilities);
+      setLoaded(true);
+    } catch (err) { setError(friendlyError(err)); }
+    finally { setBusy(false); }
+  }, []);
+  useEffect(() => { void load("", ""); }, [load]);
+  return <div className="page-stack"><PageTitle eyebrow={t("mh.eyebrow")} title={t("mh.title")} description={t("mh.description")} /><form className="search-bar surface-card directory-filters" onSubmit={(event) => { event.preventDefault(); void load(query, category); }}><Search size={19} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("mh.searchPlaceholder")} aria-label={t("mh.searchAria")} /><select value={category} onChange={(event) => { setCategory(event.target.value); void load(query, event.target.value); }} aria-label={t("mh.allCategories")}><option value="">{t("mh.allCategories")}</option>{FACILITY_CATEGORY_KEYS.map((key) => <option key={key} value={key}>{t(`mh.cat.${key}`)}</option>)}</select><ActionButton className="button-primary" type="submit" disabled={busy}>{busy ? t("mh.searching") : t("mh.search")} <ArrowRight size={15} /></ActionButton></form>{error && <Notice tone="error" onClose={() => setError("")}>{error}</Notice>}<div className="source-note"><Sparkles size={15} /> {t("mh.privacyNote")}</div>{busy && !loaded ? <div className="surface-card empty-block"><div className="empty-icon"><Heart size={20} /></div><b>{t("mh.loading")}</b></div> : items.length ? <><span className="tag tag-lilac">{t("mh.count", { count: items.length })}</span><div className="professional-list">{items.map((facility) => <FacilityCard key={facility.id} facility={facility} />)}</div></> : <div className="surface-card empty-block"><div className="empty-icon"><Compass size={20} /></div><b>{t("mh.noResults")}</b><p>{t("mh.noResultsBody")}</p></div>}<div className="notice notice-info"><Heart size={16} /><span><b>{t("mh.emergencyTitle")}</b> {t("mh.emergencyBody")}</span></div></div>;
+}
+
+function FacilityCard({ facility }: { facility: MentalHealthFacility }) {
+  const { t } = useLanguage();
+  const [copied, setCopied] = useState(false);
+  const isPsychiatry = facility.facilityCategory === "psychiatric_hospital" || facility.facilityCategory === "psychiatry";
+  const location = [facility.specificLocation, facility.subCity, facility.city].filter(Boolean).join(" · ");
+  async function copyNumber(phone: string) {
+    try { await navigator.clipboard.writeText(phone); setCopied(true); window.setTimeout(() => setCopied(false), 1800); }
+    catch { /* clipboard may be unavailable; the number stays visible */ }
+  }
+  return <article className="surface-card professional-card facility-card"><div className="professional-avatar">{isPsychiatry ? <Heart size={20} /> : <MessageCircle size={20} />}</div><div className="facility-details"><div className="facility-tags"><span className="tag tag-lilac">{t(`mh.cat.${facility.facilityCategory}`)}</span><span className={`tag ${facility.verificationStatus === "verified" ? "tag-blue" : "tag-muted"}`}>{facility.verificationStatus === "verified" ? t("mh.verified") : t("mh.unverified")}</span></div><h3>{facility.facilityName}</h3>{location && <p className="facility-location">{location}</p>}{facility.description && <p className="facility-description">{facility.description}</p>}{facility.services.length > 0 && <div className="facility-services"><span>{t("mh.services")}</span>{facility.services.map((service) => <span className="service-chip" key={service}>{service}</span>)}</div>}{facility.sourceUrl && <a href={facility.sourceUrl} target="_blank" rel="noreferrer">{t("mh.viewSource")} <ArrowRight size={13} /></a>}</div><div className="facility-contact">{facility.phoneNumbers.length ? facility.phoneNumbers.map((phone) => <a className="call-professional" href={`tel:${phone}`} key={phone}><Phone size={16} /> {phone}</a>) : <span className="muted small-text">—</span>}{facility.phoneNumbers.length > 0 && <button type="button" className="copy-number" onClick={() => void copyNumber(facility.phoneNumbers[0])}><Copy size={13} /> {copied ? t("mh.copied") : t("mh.copy")}</button>}</div></article>;
 }
 
 function DriverReportsPage() {
@@ -632,7 +677,7 @@ function BlockedPage({ user }: { user: User }) {
   return <div className="blocked-page"><div className="blocked-brand"><Brand /><QuickExit /></div><section className="blocked-card surface-card"><div className="blocked-symbol"><ShieldAlert size={27} /></div><div className="eyebrow">{t("blocked.eyebrow")}</div><h1>{t("blocked.title")}</h1><p>{t("blocked.body")}</p><div className="status-summary"><span>{t("blocked.account")}</span><b>{user.name}</b><span>{t("blocked.invalidCount")}</span><b>{user.invalidCount}</b></div>{sent ? <Notice tone="success">{t("blocked.sent")}</Notice> : <form className="form-stack" onSubmit={(event) => void requestReview(event)}><label className="field"><span>{t("blocked.whatLabel")}</span><textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} minLength={1} required placeholder={t("blocked.whatPlaceholder")} /></label>{error && <Notice tone="error">{error}</Notice>}<ActionButton type="submit" className="button-primary button-wide" disabled={busy}>{busy ? t("blocked.sending") : t("blocked.request")} <ArrowRight size={16} /></ActionButton></form>}<button className="button-quiet button-wide" onClick={() => { setUserToken(null); window.location.assign("/"); }}><LogOut size={15} /> {t("blocked.signOut")}</button></section></div>;
 }
 
-type AdminTab = "overview" | "users" | "reports" | "settings" | "papers" | "drivers" | "questionnaires" | "telegram" | "password";
+type AdminTab = "overview" | "users" | "reports" | "settings" | "papers" | "drivers" | "facilities" | "questionnaires" | "telegram" | "password";
 const adminNav: Array<{ id: AdminTab; labelKey: string; icon: typeof Home }> = [
   { id: "overview", labelKey: "admin.overview", icon: Home },
   { id: "users", labelKey: "admin.people", icon: UsersRound },
@@ -640,6 +685,7 @@ const adminNav: Array<{ id: AdminTab; labelKey: string; icon: typeof Home }> = [
   { id: "settings", labelKey: "admin.appSettings", icon: Settings },
   { id: "papers", labelKey: "admin.researchPapers", icon: BookOpen },
   { id: "drivers", labelKey: "admin.driverReports", icon: ShieldCheck },
+  { id: "facilities", labelKey: "admin.facilities", icon: Heart },
   { id: "questionnaires", labelKey: "admin.questionnaires", icon: ClipboardList },
   { id: "telegram", labelKey: "admin.telegramGroups", icon: Send },
   { id: "password", labelKey: "admin.password", icon: Shield },
@@ -682,6 +728,9 @@ function AdminApp() {
       } else if (selected === "drivers") {
         const result = await api<{ reports: unknown[] }>("/api/admin/driver-reports", { admin: true });
         setData((current) => ({ ...current, drivers: result.reports }));
+      } else if (selected === "facilities") {
+        const result = await api<{ facilities: unknown[] }>("/api/admin/facilities", { admin: true });
+        setData((current) => ({ ...current, facilities: result.facilities }));
       }
     } catch (err) { setError(friendlyError(err)); }
   }, [adminToken]);
@@ -711,7 +760,7 @@ function AdminApp() {
 
   if (!adminToken) return <AdminLogin onSubmit={login} busy={busy} error={error} />;
   const list = (key: string) => Array.isArray(data[key]) ? data[key] as Array<Record<string, unknown>> : [];
-  return <div className="admin-shell"><aside className="admin-sidebar"><div className="sidebar-brand"><Brand /><span className="admin-pill">ADMIN</span></div><div className="sidebar-label">MANAGEMENT</div><nav className="side-nav">{adminNav.map(({ id, labelKey, icon: Icon }) => <button key={id} onClick={() => setTab(id)} className={tab === id ? "nav-active" : ""}><Icon size={18} /><span>{t(labelKey)}</span></button>)}</nav><div className="sidebar-bottom"><button className="account-link admin-logout" onClick={logout}><LogOut size={17} />Sign out</button><Link className="button-quiet button-wide" to="/home"><ArrowLeft size={15} /> User app</Link></div></aside><main className="admin-main"><header className="admin-topbar"><div><div className="eyebrow">LANCHY SAFE · ADMIN</div><h1>{t(adminNav.find((item) => item.id === tab)?.labelKey ?? "admin.overview")}</h1></div><QuickExit /></header><div className="admin-content">{error && <Notice tone="error">{error}</Notice>}{notice && <Notice tone="success" onClose={() => setNotice("")}>{notice}</Notice>}{tab === "overview" && <AdminOverview users={list("users")} reports={list("reports")} requests={list("requests")} drivers={list("drivers")} onSelect={setTab} />}{tab === "users" && <AdminUsers users={list("users")} onMutate={mutate} busy={busy} />}{tab === "reports" && <AdminReports reports={list("reports")} requests={list("requests")} onMutate={mutate} busy={busy} />}{tab === "settings" && <AdminSettings settings={settings} setSettings={setSettings} onSave={() => void mutate("/api/admin/settings", "PUT", settings)} busy={busy} />}{tab === "papers" && <AdminPapers papers={list("papers")} onMutate={mutate} busy={busy} />}{tab === "drivers" && <AdminDrivers reports={list("drivers")} onMutate={mutate} busy={busy} />}{tab === "questionnaires" && <AdminQuestionnaires onMutate={mutate} busy={busy} />}{tab === "telegram" && <AdminTelegram onMutate={mutate} busy={busy} />}{tab === "password" && <AdminPassword onMutate={mutate} busy={busy} />}</div></main></div>;
+  return <div className="admin-shell"><aside className="admin-sidebar"><div className="sidebar-brand"><Brand /><span className="admin-pill">ADMIN</span></div><div className="sidebar-label">MANAGEMENT</div><nav className="side-nav">{adminNav.map(({ id, labelKey, icon: Icon }) => <button key={id} onClick={() => setTab(id)} className={tab === id ? "nav-active" : ""}><Icon size={18} /><span>{t(labelKey)}</span></button>)}</nav><div className="sidebar-bottom"><button className="account-link admin-logout" onClick={logout}><LogOut size={17} />Sign out</button><Link className="button-quiet button-wide" to="/home"><ArrowLeft size={15} /> User app</Link></div></aside><main className="admin-main"><header className="admin-topbar"><div><div className="eyebrow">LANCHY SAFE · ADMIN</div><h1>{t(adminNav.find((item) => item.id === tab)?.labelKey ?? "admin.overview")}</h1></div><QuickExit /></header><div className="admin-content">{error && <Notice tone="error">{error}</Notice>}{notice && <Notice tone="success" onClose={() => setNotice("")}>{notice}</Notice>}{tab === "overview" && <AdminOverview users={list("users")} reports={list("reports")} requests={list("requests")} drivers={list("drivers")} onSelect={setTab} />}{tab === "users" && <AdminUsers users={list("users")} onMutate={mutate} busy={busy} />}{tab === "reports" && <AdminReports reports={list("reports")} requests={list("requests")} onMutate={mutate} busy={busy} />}{tab === "settings" && <AdminSettings settings={settings} setSettings={setSettings} onSave={() => void mutate("/api/admin/settings", "PUT", settings)} busy={busy} />}{tab === "papers" && <AdminPapers papers={list("papers")} onMutate={mutate} busy={busy} />}{tab === "drivers" && <AdminDrivers reports={list("drivers")} onMutate={mutate} busy={busy} />}{tab === "facilities" && <AdminFacilities facilities={list("facilities")} onMutate={mutate} busy={busy} />}{tab === "questionnaires" && <AdminQuestionnaires onMutate={mutate} busy={busy} />}{tab === "telegram" && <AdminTelegram onMutate={mutate} busy={busy} />}{tab === "password" && <AdminPassword onMutate={mutate} busy={busy} />}</div></main></div>;
 }
 
 function AdminLogin({ onSubmit, busy, error }: { onSubmit: (event: FormEvent<HTMLFormElement>) => void; busy: boolean; error: string }) {
@@ -762,6 +811,53 @@ function AdminPapers({ papers, onMutate, busy }: { papers: Array<Record<string, 
 
 function AdminDrivers({ reports, onMutate, busy }: { reports: Array<Record<string, unknown>>; onMutate: (path: string, method: "GET" | "PUT" | "POST" | "DELETE", body?: unknown) => Promise<void>; busy: boolean }) {
   return <section className="surface-card admin-table-card"><h2>Driver reports</h2><p className="muted">Review reports before publishing them in the user app.</p><div className="table-scroll"><table><thead><tr><th>Plate</th><th>Driver</th><th>Platform</th><th>Description</th><th>Status</th></tr></thead><tbody>{reports.map((report) => <tr key={String(report.id)}><td>{String(report.plateNumber)}</td><td>{String(report.driverName)}</td><td>{String(report.platform)}</td><td className="table-description">{String(report.description)}</td><td><select disabled={busy} value={String(report.status)} onChange={(event) => void onMutate(`/api/admin/driver-reports/${String(report.id)}`, "PUT", { status: event.target.value })}><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></td></tr>)}</tbody></table></div></section>;
+}
+
+function AdminFacilities({ facilities, onMutate, busy }: { facilities: Array<Record<string, unknown>>; onMutate: (path: string, method: "GET" | "PUT" | "POST" | "DELETE", body?: unknown) => Promise<void>; busy: boolean }) {
+  const blank = { facilityName: "", facilityCategory: "psychiatry", description: "", city: "", subCity: "", specificLocation: "", phoneNumbers: "", services: "", sourceUrl: "", verificationStatus: "unverified" };
+  const [form, setForm] = useState(blank);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  function set(key: keyof typeof blank, value: string) { setForm((current) => ({ ...current, [key]: value })); }
+  function reset() { setEditingId(null); setForm(blank); setError(""); }
+  function startEdit(item: Record<string, unknown>) {
+    setEditingId(String(item.id));
+    setError("");
+    setForm({
+      facilityName: String(item.facilityName ?? ""),
+      facilityCategory: String(item.facilityCategory ?? "psychiatry"),
+      description: String(item.description ?? ""),
+      city: String(item.city ?? ""),
+      subCity: String(item.subCity ?? ""),
+      specificLocation: String(item.specificLocation ?? ""),
+      phoneNumbers: Array.isArray(item.phoneNumbers) ? (item.phoneNumbers as string[]).join(", ") : "",
+      services: Array.isArray(item.services) ? (item.services as string[]).join(", ") : "",
+      sourceUrl: String(item.sourceUrl ?? ""),
+      verificationStatus: String(item.verificationStatus ?? "unverified"),
+    });
+  }
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setError("");
+    const payload = {
+      facilityName: form.facilityName.trim(),
+      facilityCategory: form.facilityCategory,
+      description: form.description.trim() || undefined,
+      city: form.city.trim() || undefined,
+      subCity: form.subCity.trim() || undefined,
+      specificLocation: form.specificLocation.trim() || undefined,
+      phoneNumbers: form.phoneNumbers.split(",").map((value) => value.trim()).filter(Boolean),
+      services: form.services.split(",").map((value) => value.trim()).filter(Boolean),
+      sourceUrl: form.sourceUrl.trim() || undefined,
+      verificationStatus: form.verificationStatus,
+    };
+    try {
+      if (editingId) await api(`/api/admin/facilities/${editingId}`, { method: "PUT", body: JSON.stringify(payload), admin: true });
+      else await api("/api/admin/facilities", { method: "POST", body: JSON.stringify(payload), admin: true });
+      reset();
+      await onMutate("/api/admin/facilities", "GET");
+    } catch (err) { setError(friendlyError(err)); }
+  }
+  return <div className="page-stack"><section className="surface-card admin-form-card"><h2>{editingId ? "Edit facility" : "Add a facility"}</h2><p className="muted">Add psychiatrists, hospitals and counselling centres manually. Only mark an entry verified once you have confirmed its details.</p><form className="form-stack" onSubmit={(event) => void submit(event)}><Field label="Facility name" value={form.facilityName} onChange={(value) => set("facilityName", value)} placeholder="e.g. Amanuel Mental Specialized Hospital" required /><label className="field"><span>Category</span><select value={form.facilityCategory} onChange={(event) => set("facilityCategory", event.target.value)}>{FACILITY_CATEGORY_KEYS.map((key) => <option key={key} value={key}>{key.replace(/_/g, " ")}</option>)}</select></label><label className="field"><span>Description</span><textarea value={form.description} onChange={(event) => set("description", event.target.value)} rows={3} placeholder="Services, focus areas or notes" /></label><div className="admin-settings-grid"><Field label="City / region" value={form.city} onChange={(value) => set("city", value)} placeholder="Addis Ababa" /><Field label="Sub-city / zone" value={form.subCity} onChange={(value) => set("subCity", value)} placeholder="Kolfe Keranyo" /></div><Field label="Specific location" value={form.specificLocation} onChange={(value) => set("specificLocation", value)} placeholder="Street, building or landmark" /><Field label="Phone numbers (comma separated)" value={form.phoneNumbers} onChange={(value) => set("phoneNumbers", value)} placeholder="+251 11 …" /><Field label="Services (comma separated)" value={form.services} onChange={(value) => set("services", value)} placeholder="Outpatient, Counselling" /><Field label="Source link" value={form.sourceUrl} onChange={(value) => set("sourceUrl", value)} placeholder="https://" /><label className="field"><span>Verification</span><select value={form.verificationStatus} onChange={(event) => set("verificationStatus", event.target.value)}><option value="unverified">Not yet verified</option><option value="verified">Verified</option></select></label>{error && <Notice tone="error">{error}</Notice>}<div className="admin-action-row"><ActionButton type="submit" className="button-primary" disabled={busy || form.facilityName.trim().length < 2}>{editingId ? "Save changes" : "Add facility"} <Plus size={15} /></ActionButton>{editingId && <ActionButton className="button-quiet" onClick={reset} disabled={busy}>Cancel</ActionButton>}</div></form></section><section className="surface-card admin-table-card"><h2>Directory facilities</h2><p className="muted">Manage what appears in the public mental health directory.</p><div className="table-scroll"><table><thead><tr><th>Name</th><th>Category</th><th>Location</th><th>Phones</th><th>Verification</th><th /></tr></thead><tbody>{facilities.map((item) => <tr key={String(item.id)}><td>{String(item.facilityName)}</td><td>{String(item.facilityCategory).replace(/_/g, " ")}</td><td>{[item.subCity, item.city].filter(Boolean).join(", ") || "—"}</td><td>{Array.isArray(item.phoneNumbers) && (item.phoneNumbers as string[]).length ? (item.phoneNumbers as string[]).join(", ") : "—"}</td><td><select disabled={busy} value={String(item.verificationStatus)} onChange={(event) => void onMutate(`/api/admin/facilities/${String(item.id)}`, "PUT", { verificationStatus: event.target.value })}><option value="unverified">Not yet verified</option><option value="verified">Verified</option></select></td><td><div className="admin-row-actions"><button className="table-action" disabled={busy} onClick={() => startEdit(item)}>Edit</button><button className="table-action" disabled={busy} onClick={() => void onMutate(`/api/admin/facilities/${String(item.id)}`, "DELETE")}>Delete</button></div></td></tr>)}</tbody></table></div>{facilities.length === 0 && <div className="empty-row"><span>No facilities yet. Add one above.</span></div>}</section></div>;
 }
 
 function AdminQuestionnaires({ onMutate, busy }: { onMutate: (path: string, method: "GET" | "PUT" | "POST" | "DELETE", body?: unknown) => Promise<void>; busy: boolean }) {

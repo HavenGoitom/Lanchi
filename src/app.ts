@@ -11,6 +11,7 @@ import authRoutes from "./routes/authRoutes";
 import contactRoutes from "./routes/contactRoutes";
 import driverRoutes from "./routes/driverRoutes";
 import evidenceRoutes from "./routes/evidenceRoutes";
+import mentalHealthRoutes from "./routes/mentalHealthRoutes";
 import sosRoutes from "./routes/sosRoutes";
 import unblockRoutes from "./routes/unblockRoutes";
 import userSettingsRoutes from "./routes/userSettingsRoutes";
@@ -38,6 +39,7 @@ app.use("/api/settings", userAuth, rejectIfBlocked, userSettingsRoutes);
 app.use("/api/professionals", userAuth, rejectIfBlocked, professionalsRoutes);
 app.use("/api/chat", userAuth, rejectIfBlocked, chatRoutes);
 app.use("/api/questionnaire", userAuth, rejectIfBlocked, questionnaireRoutes);
+app.use("/api/mental-health", userAuth, rejectIfBlocked, mentalHealthRoutes);
 app.use("/api/driver-reports", userAuth, rejectIfBlocked, driverRoutes);
 
 app.use(errorHandler);

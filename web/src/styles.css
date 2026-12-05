@@ -382,6 +382,24 @@ h1, h2, h3 { font-family: Manrope, "DM Sans", sans-serif; color: var(--plum); }
 .professional-details p { color: #8c8495; font-size: 9px; margin: 0 0 5px; }
 .professional-details a { color: #7354bf; display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; }
 .call-professional { color: #5e4d8d; background: #f4f1fa; border-radius: 10px; padding: 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; }
+.directory-filters { flex-wrap: wrap; }
+.directory-filters select { border: 0; background: #f4f1fa; border-radius: 10px; min-height: 38px; padding: 0 10px; color: #5e4d8d; font-size: 10px; font-weight: 700; outline: none; }
+.facility-card { align-items: flex-start; }
+.facility-details { flex: 1; min-width: 0; }
+.facility-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; }
+.facility-details h3 { font-size: 13px; margin: 0 0 4px; }
+.facility-location { color: #8c8495; font-size: 10px; margin: 0 0 6px; }
+.facility-description { color: #8c8495; font-size: 10px; margin: 0 0 6px; line-height: 1.6; }
+.facility-services { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.facility-services > span:first-child { color: #a99eb6; font-size: 9px; font-weight: 700; }
+.service-chip { background: #f4f1fa; color: #6f5aa8; border-radius: 99px; padding: 3px 8px; font-size: 8px; }
+.facility-details a { color: #7354bf; display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; }
+.facility-contact { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.facility-contact .copy-number { border: 0; background: #f4f1fa; color: #5e4d8d; border-radius: 10px; padding: 8px 10px; display: inline-flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; }
+.facility-contact .copy-number:hover { background: #ebe5f8; }
+.tag-muted { color: #8b8494; background: #f2f0f5; }
+.admin-row-actions { display: flex; gap: 6px; }
+
 .search-form { display: flex; align-items: flex-end; gap: 9px; margin-bottom: 18px; }
 .search-form .field { flex: 1; }
 .driver-result { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; padding: 12px 0; border-top: 1px solid #f0edf3; font-size: 10px; }
@@ -581,6 +599,8 @@ td select { border: 1px solid #e8e2ee; background: white; border-radius: 8px; pa
   .professional-card { flex-wrap: wrap; }
   .professional-details { min-width: calc(100% - 70px); }
   .call-professional { margin-left: 57px; }
+  .facility-contact { width: 100%; align-items: flex-start; margin-left: 57px; }
+  .facility-contact .call-professional { margin-left: 0; }
   .search-form { align-items: stretch; flex-direction: column; }
   .search-form .button-primary { width: 100%; }
   .blocked-page { padding: 18px; }

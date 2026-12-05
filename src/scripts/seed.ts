@@ -6,6 +6,7 @@ import { AppSettings } from "../models/AppSettings";
 import { ResearchPaper } from "../models/ResearchPaper";
 import { TelegramContact } from "../models/TelegramContact";
 import { User } from "../models/User";
+import { ensureFacilitiesSeeded } from "../services/mentalHealthService";
 import { encryptText, sha256Hex } from "../utils/crypto";
 import { requirePhone } from "../utils/phone";
 
@@ -47,7 +48,8 @@ async function seed(): Promise<void> {
       text: "Gender-based violence includes physical, sexual, emotional, economic and digital harm. Survivors are never at fault. Isolation, coercive control, and financial restriction are common warning signs. Shame and stigma should be met with belief and practical safety support.",
     });
   }
-  process.stdout.write("Seed complete.\n");
+  const facilities = await ensureFacilitiesSeeded();
+  process.stdout.write(`Seed complete. Mental health facilities inserted: ${facilities}.\n`);
   await disconnectDb();
 }
 

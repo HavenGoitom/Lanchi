@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as a from "../controllers/adminController";
+import * as mh from "../controllers/mentalHealthController";
 import { adminAuth } from "../middleware/adminAuth";
 import { authLimiter } from "../middleware/rateLimits";
 import { memoryUpload } from "../middleware/upload";
@@ -22,4 +23,8 @@ r.post("/questionnaires/regenerate", adminAuth, a.regenerateQuestionnaires);
 r.get("/driver-reports", adminAuth, a.listDriverReportsAdmin);
 r.put("/driver-reports/:id", adminAuth, a.updateDriverReport);
 r.post("/telegram-group-link", adminAuth, a.telegramGroupLink);
+r.get("/facilities", adminAuth, mh.listDirectory);
+r.post("/facilities", adminAuth, mh.createFacilityAdmin);
+r.put("/facilities/:id", adminAuth, mh.updateFacilityAdmin);
+r.delete("/facilities/:id", adminAuth, mh.deleteFacilityAdmin);
 export default r;
