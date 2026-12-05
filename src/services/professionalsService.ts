@@ -31,8 +31,8 @@ export async function searchProfessionals(
   const prompt = `You find mental health professionals in Addis Ababa, Ethiopia. Use Google Search. Return only psychologists and psychiatrists with a phone number found on a real page. Prefer the most recently updated sources. Respond ONLY with JSON [{name,type,phone,address,subCity,sourceUrl}]. Never invent a number. If unsure, omit it. Keep names, phone numbers, and source URLs as found; write descriptive address and subCity text in ${requestedLanguage}.${extra}`;
 
   try {
-    const text = await generateWithSearch(prompt, 15_000);
-    const parsed = z.array(itemSchema).parse(extractJson(text));
+    const grounded = await generateWithSearch(prompt, 25_000);
+    const parsed = z.array(itemSchema).parse(extractJson(grounded.text));
     const items: ProfessionalItem[] = [];
     for (const row of parsed) {
       const phone = normalizeEthiopianPhone(row.phone);

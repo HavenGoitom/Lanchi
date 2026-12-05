@@ -6,7 +6,7 @@ import {
   Heart, Home, LogOut, Menu, MessageCircle, Mic2, Paperclip, Phone, Plus, Search,
   Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, Trash2, UsersRound, X,
 } from "lucide-react";
-import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { BrandMark, Mekta } from "./Brand";
 import {
   api, friendlyError, getAdminToken, getUserToken, logoutSession, setAdminToken, setUserToken,
@@ -15,12 +15,27 @@ import {
 import { FloatingLanguageSwitcher, useLanguage } from "./i18n";
 
 type Contact = { id: string; name: string; phone?: string; linked: boolean };
+type SosResult = {
+  kind: "test" | "place";
+  category: string;
+  name: string;
+  label?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  sourceUrl?: string | null;
+};
+type SosSource = { title?: string; uri: string };
 type SosReport = {
   id: string;
   occurredAt: string;
   validity: string;
+  deliveryMode?: "test" | "real";
   police?: { name?: string; phone?: string; address?: string };
   traffic?: { name?: string; phone?: string; address?: string };
+  results?: SosResult[];
+  sources?: { police?: SosSource[]; traffic?: SosSource[] };
   deliveries?: Array<{ type: string; name?: string; phone?: string; status: string }>;
 };
 type EvidenceItem = { id: string; kind: string; url: string; createdAt: string; lat?: number | null; lng?: number | null };
@@ -99,6 +114,7 @@ function AuthPage({ onLogin }: { onLogin: (token: string, user: User, link?: str
   const [phone, setPhone] = useState("");
   const [faydaNumber, setFaydaNumber] = useState("");
   const [password, setPassword] = useState("");
+  const [sosMode, setSosMode] = useState<"automatic" | "manual">("automatic");
   const [telegramUrl, setTelegramUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -121,8 +137,13 @@ function AuthPage({ onLogin }: { onLogin: (token: string, user: User, link?: str
     }
     setBusy(true);
     try {
+      if (mode === "register" && !/^\d{16}$/.test(faydaNumber.trim())) {
+        setError("Enter the 16-digit Fayda FAN number.");
+        setBusy(false);
+        return;
+      }
       const path = mode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const body = mode === "login" ? { phone, password } : { name, phone, faydaNumber, password };
+      const body = mode === "login" ? { phone, password } : { name, phone, faydaNumber, password, sosDefaultMode: sosMode };
       const result = await api<{ token: string; user: User; telegramLinkUrl?: string }>(path, {
         method: "POST",
         body: JSON.stringify(body),
@@ -130,7 +151,7 @@ function AuthPage({ onLogin }: { onLogin: (token: string, user: User, link?: str
       setTelegramUrl(result.telegramLinkUrl ?? "");
       onLogin(result.token, result.user, result.telegramLinkUrl);
       if (result.user.isBlocked) navigate("/blocked", { replace: true });
-      else if (result.telegramLinkUrl) navigate("/telegram-link", { replace: true, state: { url: result.telegramLinkUrl } });
+      else if (!result.user.telegramLinked) navigate("/telegram-link", { replace: true, state: { url: result.telegramLinkUrl } });
       else navigate("/home", { replace: true });
     } catch (requestError) {
       setError(friendlyError(requestError));
@@ -173,6 +194,16 @@ function AuthPage({ onLogin }: { onLogin: (token: string, user: User, link?: str
                 ))}
               </ul>
             )}
+            {isRegister && (
+              <div className="mode-choice">
+                <span className="field-label">{t("auth.sosModeLabel")}</span>
+                <div className="segmented-control">
+                  <button type="button" className={sosMode === "automatic" ? "active" : ""} onClick={() => setSosMode("automatic")}>{t("auth.modeAutomatic")}</button>
+                  <button type="button" className={sosMode === "manual" ? "active" : ""} onClick={() => setSosMode("manual")}>{t("auth.modeManual")}</button>
+                </div>
+                <small className="field-hint">{sosMode === "automatic" ? t("auth.modeAutomaticHint") : t("auth.modeManualHint")}</small>
+              </div>
+            )}
             {error && <Notice tone="error">{error}</Notice>}
             <ActionButton type="submit" className="button-primary button-wide" disabled={busy || !canSubmit}>{busy ? t("auth.busy") : mode === "login" ? t("auth.loginSubmit") : t("auth.registerSubmit")} <ArrowRight size={17} /></ActionButton>
           </form>
@@ -197,7 +228,7 @@ const navigation = [
   { to: "/tools", labelKey: "nav.tools", icon: Compass },
 ];
 
-function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
+function Shell({ user, onLogout, onRefresh }: { user: User; onLogout: () => void; onRefresh: () => Promise<void> }) {
   const { t } = useLanguage();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -226,7 +257,7 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
           <div className="breadcrumb">Lanchy Safe <ChevronRight size={14} /> <span>{labels[active] ?? t("shell.yourSpace")}</span></div>
           <div className="topbar-actions"><div className="online-indicator"><i /> {t("shell.online")}</div><QuickExit /><IconButton label={t("shell.logout")} onClick={onLogout}><LogOut size={18} /></IconButton></div>
         </header>
-        <main className="content"><Outlet /></main>
+        <main className="content"><Outlet context={{ user, onRefresh }} /></main>
         <nav className="mobile-nav">
           {navigation.slice(0, 5).map(({ to, labelKey, icon: Icon }) => <Link key={to} to={to} className={active === to ? "mobile-active" : ""}><Icon size={19} /><small>{t(labelKey)}</small></Link>)}
         </nav>
@@ -235,12 +266,15 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
   );
 }
 
-function RequireUser({ user, loading, onLogout }: { user: User | null; loading: boolean; onLogout: () => void }) {
+function RequireUser({ user, loading, onLogout, onRefresh }: { user: User | null; loading: boolean; onLogout: () => void; onRefresh: () => Promise<void> }) {
   const location = useLocation();
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/" replace state={{ from: location.pathname }} />;
   if (user.isBlocked && location.pathname !== "/blocked") return <Navigate to="/blocked" replace />;
-  return <Shell user={user} onLogout={onLogout} />;
+  if (!user.telegramLinked && location.pathname !== "/telegram-link" && location.pathname !== "/account") {
+    return <Navigate to="/telegram-link" replace />;
+  }
+  return <Shell user={user} onLogout={onLogout} onRefresh={onRefresh} />;
 }
 
 function Loading() {
@@ -256,6 +290,7 @@ function HomePage({ user }: { user: User }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [latest, setLatest] = useState<SosReport | null>(null);
 
   useEffect(() => {
     void Promise.all([
@@ -283,6 +318,7 @@ function HomePage({ user }: { user: User }) {
           body: JSON.stringify({ lat: position.coords.latitude, lng: position.coords.longitude }),
         });
         setReports((current) => [result, ...current]);
+        setLatest(result);
         const sent = result.deliveries?.filter((item) => item.status === "sent").length ?? 0;
         const attempted = result.deliveries?.length ?? 0;
         setSuccess(
@@ -290,6 +326,10 @@ function HomePage({ user }: { user: User }) {
             (attempted ? " " + t("home.sosSent", { sent, attempted }) : "") +
             (result.police?.phone ? " " + t("home.sosPolice", { phone: result.police.phone }) : "")
         );
+        if ((user.sosDefaultMode ?? "automatic") === "automatic") {
+          const first = result.results?.find((row) => row.phone);
+          if (first?.phone) window.setTimeout(() => { window.location.href = `tel:${first.phone}`; }, 700);
+        }
       } catch (requestError) {
         const message = friendlyError(requestError);
         setError(`${message} ${t("home.needImmediate")}`);
@@ -300,6 +340,17 @@ function HomePage({ user }: { user: User }) {
       setError(t("home.noLocation"));
       setSosBusy(false);
     }, { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 });
+  };
+
+  const dial = (phone: string) => { window.location.href = `tel:${phone}`; };
+  const messageRecipient = async (row: SosResult) => {
+    if (!row.phone || !latest) return;
+    try {
+      await api(`/api/sos/${latest.id}/notify`, { method: "POST", body: JSON.stringify({ phone: row.phone }) });
+    } catch { /* the SMS fallback below still works */ }
+    if ((user.sosDefaultMode ?? "automatic") === "manual") {
+      window.location.href = `sms:${row.phone}?body=${encodeURIComponent(t("home.smsBody"))}`;
+    }
   };
 
   const dateLabel = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }).toUpperCase();
@@ -316,6 +367,26 @@ function HomePage({ user }: { user: User }) {
       {error && <Notice tone="error" onClose={() => setError("")}>{error}</Notice>}
       {success && <Notice tone="success" onClose={() => setSuccess("")}>{success}</Notice>}
       {(error || success) && contacts.length > 0 && <div className="inline-calls"><b>{t("home.callTrusted")}</b>{contacts.filter((item) => item.phone).map((item) => <a key={item.id} href={`tel:${item.phone}`}><Phone size={15} /> {item.name} · {item.phone}</a>)}</div>}
+      {latest?.results?.length ? (
+        <section className="surface-card sos-results-card">
+          <div className="card-heading"><div className="card-icon plum-bg"><ShieldCheck size={18} /></div><div><h3>{t("home.nearbySupport")}</h3><p>{latest.deliveryMode === "test" ? t("home.nearbyTestNote") : t("home.nearbySourcedNote")}</p></div></div>
+          <div className="sos-results">
+            {latest.results.map((row, index) => (
+              <div key={`${row.kind}-${row.name}-${index}`} className={`sos-result${row.kind === "test" ? " sos-result-test" : ""}`}>
+                <span className="sos-result-badge">{row.label ?? row.category}</span>
+                <div className="sos-result-meta"><b>{row.name}</b>{row.phone && <small>{row.phone}</small>}{row.address && <small>{row.address}</small>}</div>
+                {row.phone && (
+                  <div className="sos-result-actions">
+                    <button type="button" className="sos-action" onClick={() => dial(row.phone as string)}><Phone size={14} /> {t("home.call")}</button>
+                    <button type="button" className="sos-action" onClick={() => void messageRecipient(row)}><MessageCircle size={14} /> {t("home.message")}</button>
+                  </div>
+                )}
+                {row.sourceUrl && <a className="sos-result-source" href={row.sourceUrl} target="_blank" rel="noreferrer">{t("home.source")}</a>}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       <div className="section-heading"><div><div className="eyebrow">{t("home.sectionEyebrow")}</div><h2>{t("home.sectionTitle")}</h2></div><Link to="/tools" className="text-link">{t("home.seeAllTools")} <ArrowRight size={15} /></Link></div>
       <div className="home-grid">
         <Link className="feature-card mekta-card" to="/mekta"><div className="feature-top"><span className="card-icon purple"><Sparkles size={18} /></span><span className="tag tag-lilac">{t("home.mektaTag")}</span></div><div><h3>{t("home.mektaTitle")}</h3><p>{t("home.mektaBody")}</p></div><div className="mekta-card-creature"><Mekta size="small" /></div><span className="card-arrow"><ArrowRight size={17} /></span></Link>
@@ -391,6 +462,7 @@ function TelegramPage({ user }: { user: User }) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const location = useLocation();
+  const { onRefresh } = useOutletContext<{ user: User; onRefresh: () => Promise<void> }>();
   useEffect(() => {
     const stateUrl = (location.state as { url?: string } | null)?.url;
     if (stateUrl) { setUrl(stateUrl); return; }
@@ -401,6 +473,11 @@ function TelegramPage({ user }: { user: User }) {
       .catch((err) => setError(friendlyError(err)))
       .finally(() => setBusy(false));
   }, [location.state, user.telegramLinked]);
+  useEffect(() => {
+    if (user.telegramLinked) return;
+    const timer = setInterval(() => { void onRefresh().catch(() => undefined); }, 4000);
+    return () => clearInterval(timer);
+  }, [user.telegramLinked, onRefresh]);
   return <div className="page-stack narrow-page"><PageTitle eyebrow={t("telegram.eyebrow")} title={t("telegram.title")} description={t("telegram.description")} /><section className="surface-card telegram-card"><div className="telegram-icon"><Send size={25} /></div><h2>{user.telegramLinked ? t("telegram.connectedTitle") : t("telegram.linkTitle")}</h2><p>{user.telegramLinked ? t("telegram.connectedBody") : t("telegram.linkBody")}</p>{error && <Notice tone="error">{error}</Notice>}{busy && <div className="loading-inline">{t("telegram.creating")}</div>}{url && <><a href={url} target="_blank" rel="noreferrer" className="button-primary button-wide link-button">{t("telegram.open")} <ArrowRight size={16} /></a><button className="button-quiet button-wide" onClick={() => { void navigator.clipboard.writeText(url).then(() => setCopied(true)); }}>{copied ? <><Check size={15} /> {t("telegram.copied")}</> : t("telegram.copy")}</button></>}<div className="privacy-note"><ShieldCheck size={16} /> {t("telegram.note")}</div></section></div>;
 }
 
@@ -682,7 +759,7 @@ function DriverReportsPage() {
 
 function AccountPage({ user, onLogout }: { user: User; onLogout: () => void }) {
   const { t } = useLanguage();
-  const [settings, setSettings] = useState<{ evidenceSaveMode: "automatic" | "manual"; autoSendPolice: boolean; autoSendTraffic: boolean; autoSendContactIds: string[] }>();
+  const [settings, setSettings] = useState<{ evidenceSaveMode: "automatic" | "manual"; sosDefaultMode: "automatic" | "manual"; autoSendPolice: boolean; autoSendTraffic: boolean; autoSendContactIds: string[] }>();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -707,7 +784,7 @@ function AccountPage({ user, onLogout }: { user: User; onLogout: () => void }) {
     try { await api("/api/auth/logout-all", { method: "POST" }); } catch { /* local sign-out remains available */ }
     onLogout();
   }
-  return <div className="page-stack"><PageTitle eyebrow={t("account.eyebrow")} title={t("account.title")} description={t("account.description")} /><div className="two-column"><section className="surface-card"><div className="profile-large"><span className="avatar avatar-xl">{user.name.slice(0, 1).toUpperCase()}</span><div><h2>{user.name}</h2><p>{user.phone}</p></div></div><div className="account-facts"><div><span>{t("account.telegram")}</span><b className={user.telegramLinked ? "text-success" : "text-muted"}>{user.telegramLinked ? t("account.connected") : t("account.notConnected")}</b></div><div><span>{t("account.status")}</span><b>{user.isBlocked ? t("account.limited") : t("account.active")}</b></div></div><Link to="/telegram-link" className="button-quiet button-wide">{user.telegramLinked ? t("account.telegramConnection") : t("account.connectTelegram")} <ArrowRight size={15} /></Link><button className="button-quiet button-wide logout-action" onClick={() => void logoutAll()}><LogOut size={15} /> {t("account.signOutAll")}</button></section><section className="surface-card"><div className="card-heading"><div className="card-icon purple"><Settings size={18} /></div><div><h3>{t("account.sharingTitle")}</h3><p>{t("account.sharingHint")}</p></div></div>{settings ? <div className="preference-list"><div className="preference-row"><div><b>{t("account.autoSave")}</b><small>{t("account.autoSaveHint")}</small></div><Toggle checked={settings.evidenceSaveMode === "automatic"} onChange={(checked) => void update({ evidenceSaveMode: checked ? "automatic" : "manual" })} /></div><div className="preference-row"><div><b>{t("account.police")}</b><small>{t("account.policeHint")}</small></div><Toggle checked={settings.autoSendPolice} onChange={(checked) => void update({ autoSendPolice: checked })} /></div><div className="preference-row"><div><b>{t("account.traffic")}</b><small>{t("account.trafficHint")}</small></div><Toggle checked={settings.autoSendTraffic} onChange={(checked) => void update({ autoSendTraffic: checked })} /></div><div className="contact-checkboxes"><b>{t("account.trusted")}</b>{contacts.length ? contacts.map((contact) => <label key={contact.id}><input type="checkbox" checked={settings.autoSendContactIds.includes(contact.id)} onChange={(event) => { const ids = event.target.checked ? [...settings.autoSendContactIds, contact.id] : settings.autoSendContactIds.filter((id) => id !== contact.id); void update({ autoSendContactIds: ids }); }} />{contact.name}</label>) : <small>{t("account.addTrustedHint")}</small>}</div></div> : <div className="loading-inline">{t("account.loadingPrefs")}</div>}</section></div>{error && <Notice tone="error">{error}</Notice>}{notice && <Notice tone="success">{notice}</Notice>}</div>;
+  return <div className="page-stack"><PageTitle eyebrow={t("account.eyebrow")} title={t("account.title")} description={t("account.description")} /><div className="two-column"><section className="surface-card"><div className="profile-large"><span className="avatar avatar-xl">{user.name.slice(0, 1).toUpperCase()}</span><div><h2>{user.name}</h2><p>{user.phone}</p></div></div><div className="account-facts"><div><span>{t("account.telegram")}</span><b className={user.telegramLinked ? "text-success" : "text-muted"}>{user.telegramLinked ? t("account.connected") : t("account.notConnected")}</b></div><div><span>{t("account.status")}</span><b>{user.isBlocked ? t("account.limited") : t("account.active")}</b></div></div><Link to="/telegram-link" className="button-quiet button-wide">{user.telegramLinked ? t("account.telegramConnection") : t("account.connectTelegram")} <ArrowRight size={15} /></Link><button className="button-quiet button-wide logout-action" onClick={() => void logoutAll()}><LogOut size={15} /> {t("account.signOutAll")}</button></section><section className="surface-card"><div className="card-heading"><div className="card-icon purple"><Settings size={18} /></div><div><h3>{t("account.sharingTitle")}</h3><p>{t("account.sharingHint")}</p></div></div>{settings ? <div className="preference-list"><div className="preference-row"><div><b>{t("account.sosMode")}</b><small>{settings.sosDefaultMode === "automatic" ? t("account.sosModeAutoHint") : t("account.sosModeManualHint")}</small></div><div className="segmented-control compact"><button type="button" className={settings.sosDefaultMode === "automatic" ? "active" : ""} onClick={() => void update({ sosDefaultMode: "automatic" })}>{t("auth.modeAutomatic")}</button><button type="button" className={settings.sosDefaultMode === "manual" ? "active" : ""} onClick={() => void update({ sosDefaultMode: "manual" })}>{t("auth.modeManual")}</button></div></div><div className="preference-row"><div><b>{t("account.autoSave")}</b><small>{t("account.autoSaveHint")}</small></div><Toggle checked={settings.evidenceSaveMode === "automatic"} onChange={(checked) => void update({ evidenceSaveMode: checked ? "automatic" : "manual" })} /></div><div className="preference-row"><div><b>{t("account.police")}</b><small>{t("account.policeHint")}</small></div><Toggle checked={settings.autoSendPolice} onChange={(checked) => void update({ autoSendPolice: checked })} /></div><div className="preference-row"><div><b>{t("account.traffic")}</b><small>{t("account.trafficHint")}</small></div><Toggle checked={settings.autoSendTraffic} onChange={(checked) => void update({ autoSendTraffic: checked })} /></div><div className="contact-checkboxes"><b>{t("account.trusted")}</b>{contacts.length ? contacts.map((contact) => <label key={contact.id}><input type="checkbox" checked={settings.autoSendContactIds.includes(contact.id)} onChange={(event) => { const ids = event.target.checked ? [...settings.autoSendContactIds, contact.id] : settings.autoSendContactIds.filter((id) => id !== contact.id); void update({ autoSendContactIds: ids }); }} />{contact.name}</label>) : <small>{t("account.addTrustedHint")}</small>}</div></div> : <div className="loading-inline">{t("account.loadingPrefs")}</div>}</section></div>{error && <Notice tone="error">{error}</Notice>}{notice && <Notice tone="success">{notice}</Notice>}</div>;
 }
 
 function HistoryPage() {
@@ -964,13 +1041,17 @@ export default function App() {
     setToken(null);
     setUser(null);
   }, []);
+  const refreshUser = useCallback(async () => {
+    const result = await api<{ user: User }>("/api/auth/me");
+    setUser(result.user);
+  }, []);
 
   return (
     <>
       <Routes>
         <Route path="/" element={loading ? <Loading /> : token ? <Navigate to={user?.isBlocked ? "/blocked" : "/home"} replace /> : <AuthPage onLogin={onLogin} />} />
         <Route path="/admin/*" element={<AdminApp />} />
-        <Route element={<RequireUser user={user} loading={loading} onLogout={logout} />}>
+        <Route element={<RequireUser user={user} loading={loading} onLogout={logout} onRefresh={refreshUser} />}>
           <Route path="/home" element={user ? <HomePage user={user} /> : <Loading />} />
           <Route path="/home/history" element={<HistoryPage />} />
           <Route path="/contacts" element={<ContactsPage />} />

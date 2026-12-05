@@ -6,6 +6,7 @@ export type User = {
   telegramLinked: boolean;
   isBlocked: boolean;
   invalidCount: number;
+  sosDefaultMode?: "automatic" | "manual";
 };
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";

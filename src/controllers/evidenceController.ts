@@ -42,6 +42,7 @@ async function autoSend(opts: {
     const status = await deliverContactMessage({
       chatId: c.telegramChatId,
       text: caption,
+      label: `${c.name} ${c.phone ?? ""}`.trim(),
       file: { ...opts.file, caption },
     });
     deliveries.push({ type: "contact", name: c.name, status });
@@ -54,22 +55,26 @@ async function autoSend(opts: {
   if (wantAuth) {
     const nearby = await findNearbyServices(opts.lat as number, opts.lng as number);
     if (opts.autoSendPolice) {
-      const status = await deliverAuthorityMessage({
-        place: nearby.police,
-        role: "police",
-        text: caption,
-        file: { ...opts.file, caption },
-      });
-      deliveries.push({ type: "police", name: nearby.police.name, status });
+      for (const place of nearby.police) {
+        const status = await deliverAuthorityMessage({
+          place,
+          role: "police",
+          text: caption,
+          file: { ...opts.file, caption },
+        });
+        deliveries.push({ type: "police", name: place.name, status });
+      }
     }
     if (opts.autoSendTraffic) {
-      const status = await deliverAuthorityMessage({
-        place: nearby.traffic,
-        role: "traffic",
-        text: caption,
-        file: { ...opts.file, caption },
-      });
-      deliveries.push({ type: "traffic", name: nearby.traffic.name, status });
+      for (const place of nearby.traffic) {
+        const status = await deliverAuthorityMessage({
+          place,
+          role: "traffic",
+          text: caption,
+          file: { ...opts.file, caption },
+        });
+        deliveries.push({ type: "traffic", name: place.name, status });
+      }
     }
   }
   return deliveries;

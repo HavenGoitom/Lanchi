@@ -286,5 +286,7 @@ function serializeSettings(s: {
     testRecipientPhone: s.testRecipientPhone,
     fallbackPolicePhone: s.fallbackPolicePhone,
     fallbackTrafficPhone: s.fallbackTrafficPhone,
+    deliveryMode: env.SOS_DELIVERY_MODE,
+    envTestRecipientPhone: env.TEST_RECIPIENT_PHONE,
   };
 }

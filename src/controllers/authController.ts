@@ -17,7 +17,7 @@ import { AppError, asyncHandler } from "../utils/errors";
 import { requirePhone } from "../utils/phone";
 import { publicUser } from "../utils/publicUser";
 
-const FAYDA_PATTERN = /^\d{1,16}$/;
+const FAYDA_PATTERN = /^\d{16}$/;
 
 const passwordSchema = z
   .string()
@@ -44,8 +44,9 @@ export const registerSchema = z.object({
   faydaNumber: z
     .string()
     .trim()
-    .regex(FAYDA_PATTERN, "Fayda FAN must be 1-16 digits and contain numbers only"),
+    .regex(FAYDA_PATTERN, "Fayda FAN must be 16 digits and contain numbers only"),
   password: passwordSchema,
+  sosDefaultMode: z.enum(["automatic", "manual"]).optional(),
 });
 
 export const loginSchema = z.object({
@@ -105,6 +106,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
       faydaTag: enc.tag,
       faydaHash,
       passwordHash,
+      sosDefaultMode: body.sosDefaultMode ?? "automatic",
     });
   } catch (err) {
     // Unique indexes guard against races that the pre-checks above can miss.

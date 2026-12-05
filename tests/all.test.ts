@@ -8,6 +8,7 @@ import { AppSettings } from "../src/models/AppSettings";
 import { SOSReport } from "../src/models/SOSReport";
 import { TelegramContact } from "../src/models/TelegramContact";
 import { User } from "../src/models/User";
+import { env } from "../src/config/env";
 import { generateText, generateWithSearch } from "../src/services/geminiService";
 import { clearSettingsCache } from "../src/services/settingsService";
 import { sendTelegram } from "../src/services/telegramService";
@@ -71,27 +72,55 @@ beforeEach(async () => {
     await collections[key].deleteMany({});
   }
   clearSettingsCache();
+  env.SOS_DELIVERY_MODE = "test";
   await ensureSettings();
   await ensureFirstAdmin();
   mockedSend.mockReset();
   mockedSend.mockResolvedValue("sent");
   mockedSearch.mockImplementation(async (prompt: string) => {
     if (prompt.includes("mental health")) {
-      return JSON.stringify([
-        {
-          name: "Dr Example",
-          type: "psychologist",
-          phone: "0911223344",
-          address: "Bole",
-          subCity: "Bole",
-          sourceUrl: "https://example.com",
-        },
-      ]);
+      return {
+        text: JSON.stringify([
+          {
+            name: "Dr Example",
+            type: "psychologist",
+            phone: "0911223344",
+            address: "Bole",
+            subCity: "Bole",
+            sourceUrl: "https://example.com",
+          },
+        ]),
+        sources: [{ title: "Example clinic", uri: "https://example.com" }],
+      };
     }
-    return JSON.stringify({
-      police: { name: "Bole Police", phone: "0911111111", address: "Bole" },
-      traffic: { name: "Bole Traffic", phone: "0922222222", address: "Bole" },
-    });
+    if (prompt.includes("Category: traffic")) {
+      return {
+        text: JSON.stringify([
+          {
+            name: "Bole Traffic",
+            phone: "0922222222",
+            address: "Bole Road",
+            lat: 9.03,
+            lng: 38.75,
+            sourceUrl: "https://example.com/traffic",
+          },
+        ]),
+        sources: [{ title: "Bole Traffic", uri: "https://example.com/traffic" }],
+      };
+    }
+    return {
+      text: JSON.stringify([
+        {
+          name: "Bole Police",
+          phone: "0911111111",
+          address: "Bole",
+          lat: 9.03,
+          lng: 38.74,
+          sourceUrl: "https://example.com/police",
+        },
+      ]),
+      sources: [{ title: "Bole Police", uri: "https://example.com/police" }],
+    };
   });
   mockedText.mockImplementation(async (prompt: string) => {
     if (prompt.includes("Conversation:") || prompt.includes("support companion")) {
@@ -102,6 +131,17 @@ beforeEach(async () => {
 });
 
 describe("auth", () => {
+  it("rejects a Fayda FAN that is not 16 digits", async () => {
+    const res = await request(app).post("/api/auth/register").send({
+      name: "Ada",
+      phone: "0911220000",
+      faydaNumber: "1234",
+      password: "secret1",
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+  });
+
   it("registers a user and returns telegramLinkUrl", async () => {
     const { res } = await registerUser({ name: "Ada" });
     expect(res.status).toBe(201);
@@ -312,12 +352,17 @@ describe("SOS, validation, test mode, invalid blocking", () => {
       .send({ lat: 9.03, lng: 38.74 });
     expect(sos.status).toBe(201);
     expect(sos.body.police.phone).toBe("+251911111111");
+    expect(sos.body.results[0].label).toBe("TEST RECIPIENT");
+    expect(sos.body.results[0].phone).toBe("0938532839");
+    expect(sos.body.results.some((row: { name: string }) => row.name === "Bole Police")).toBe(true);
+    expect(sos.body.results.some((row: { name: string }) => row.name === "Bole Traffic")).toBe(true);
     const chats = mockedSend.mock.calls.map((c) => c[0]);
-    expect(chats).toContain("TEST-CHAT");
+    expect(chats).toEqual(["TEST-CHAT"]);
     expect(chats).not.toContain("REAL-POLICE");
     const payloads = mockedSend.mock.calls.map((c) => String(c[1]));
     expect(payloads.some((p) => p.includes("[TEST] would have gone to:"))).toBe(true);
-    expect(payloads.some((p) => p.includes("Fayda:"))).toBe(true);
+    expect(payloads.some((p) => p.includes("Fayda FAN:"))).toBe(true);
+    expect(payloads.some((p) => p.includes("EMERGENCY SOS REQUEST"))).toBe(true);
 
     const history = await request(app)
       .get("/api/sos/history")
@@ -326,9 +371,8 @@ describe("SOS, validation, test mode, invalid blocking", () => {
     expect(history.body.reports).toHaveLength(1);
   });
 
-  it("when testMode is false, sends to the matched station chat", async () => {
-    await AppSettings.updateOne({}, { testMode: false });
-    clearSettingsCache();
+  it("when SOS_DELIVERY_MODE is real, sends to the matched station chat", async () => {
+    env.SOS_DELIVERY_MODE = "real";
     const { res } = await registerUser();
     await linkTelegram(res.body.user.id);
     await TelegramContact.create({ phone: "+251911111111", chatId: "REAL-POLICE", isGroup: false });
@@ -342,6 +386,7 @@ describe("SOS, validation, test mode, invalid blocking", () => {
     const chats = mockedSend.mock.calls.map((c) => c[0]);
     expect(chats).toContain("REAL-POLICE");
     expect(chats).toContain("REAL-TRAFFIC");
+    env.SOS_DELIVERY_MODE = "test";
   });
 
   it("validates a report and blocks after too many invalid marks", async () => {
@@ -366,7 +411,10 @@ describe("SOS, validation, test mode, invalid blocking", () => {
 
     const html = await request(app).get(`/validate/${vtoken}`);
     expect(html.status).toBe(200);
-    expect(html.text).toContain("Report valid");
+    expect(html.text).toContain("REAL");
+    expect(html.text).toContain("FAKE");
+    expect(html.text).toContain("Emergency ID:");
+    expect(html.text).not.toContain("Fayda");
 
     const summary = await request(app).get(`/api/validate/${vtoken}`);
     expect(summary.status).toBe(200);

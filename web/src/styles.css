@@ -90,7 +90,9 @@ h1, h2, h3 { font-family: Manrope, "DM Sans", sans-serif; color: var(--plum); }
 .field input, .field select, .field textarea { width: 100%; color: var(--ink); background: #fff; border: 1px solid #e9e5ee; border-radius: 12px; min-height: 45px; padding: 11px 13px; outline: none; font-size: 12px; resize: vertical; }
 .field input::placeholder, .field textarea::placeholder { color: #aaa4b2; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: #b7a3ed; box-shadow: 0 0 0 3px rgba(123,92,214,.1); }
+.field-label { color: #585064; font-size: 11px; font-weight: 700; }
 .field-hint { color: #8a8493; font-size: 10px; }
+.mode-choice { display: flex; flex-direction: column; gap: 8px; }
 .password-rules { list-style: none; margin: -4px 0 0; padding: 0; display: grid; gap: 5px; }
 .password-rules li { display: flex; align-items: center; gap: 6px; font-size: 10.5px; }
 .password-rules .rule-passed { color: #2f9e6f; }
@@ -218,6 +220,20 @@ h1, h2, h3 { font-family: Manrope, "DM Sans", sans-serif; color: var(--plum); }
 .inline-calls { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; background: #fff; border: 1px solid #efeaf4; border-radius: 14px; padding: 12px 14px; }
 .inline-calls b { font-size: 10px; margin-right: 5px; }
 .inline-calls a { display: inline-flex; align-items: center; gap: 5px; color: #7054bd; font-size: 10px; font-weight: 700; }
+.sos-results-card { margin-top: 12px; }
+.sos-results { display: flex; flex-direction: column; gap: 9px; }
+.sos-result { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; border: 1px solid #efecf2; border-radius: 14px; padding: 11px 13px; background: #fff; }
+.sos-result-test { border-color: #d9c9f5; background: #f8f4ff; }
+.sos-result-badge { border-radius: 99px; padding: 4px 9px; font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #6b4fb3; background: #efe9fb; }
+.sos-result-test .sos-result-badge { color: #fff; background: #7c5cd6; }
+.sos-result-meta { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 140px; }
+.sos-result-meta b { font-size: 11px; }
+.sos-result-meta small { color: #9992a0; font-size: 9px; }
+.sos-result-phone { display: inline-flex; align-items: center; gap: 5px; color: #7054bd; font-size: 10px; font-weight: 700; }
+.sos-result-source { color: #8a83a0; font-size: 9px; text-decoration: underline; }
+.sos-result-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.sos-action { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e2d9f2; background: #f7f4fd; color: #6b4fb3; border-radius: 10px; padding: 7px 11px; font-size: 10px; font-weight: 700; cursor: pointer; }
+.sos-action:hover { background: #efe9fb; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(31,21,49,.38); backdrop-filter: blur(4px); }
 .modal-card { position: relative; width: min(100%, 430px); border-radius: 22px; padding: 27px; background: white; box-shadow: 0 25px 75px rgba(30,18,53,.25); }
 .modal-card h2 { font-size: 21px; margin-bottom: 10px; }
@@ -369,6 +385,8 @@ h1, h2, h3 { font-family: Manrope, "DM Sans", sans-serif; color: var(--plum); }
 .segmented-control { background: #f4f1f8; border-radius: 12px; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; }
 .segmented-control button { border: 0; min-height: 34px; background: transparent; border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 6px; color: #7a7285; font-size: 10px; }
 .segmented-control button.active { background: white; color: var(--plum); box-shadow: 0 2px 5px rgba(48,34,69,.06); font-weight: 700; }
+.segmented-control.compact { width: 170px; flex: 0 0 auto; }
+.segmented-control.compact button { min-height: 28px; font-size: 9px; }
 .upload-drop { position: relative; min-height: 126px; border: 1px dashed #d9cfe9; border-radius: 14px; background: #faf8fd; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: #665885; cursor: pointer; }
 .upload-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .upload-symbol { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: #805fc9; background: #eee8fa; margin-bottom: 3px; }

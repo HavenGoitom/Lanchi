@@ -11,6 +11,21 @@ export interface SOSRecipient {
   status: DeliveryStatus;
 }
 
+export interface SosDiscovery {
+  category: "police" | "traffic";
+  name: string;
+  phone: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  sourceUrl: string | null;
+}
+
+export interface SosSource {
+  title: string;
+  uri: string;
+}
+
 export interface SOSReportDoc extends Document {
   userId: Types.ObjectId;
   lat: number;
@@ -22,6 +37,9 @@ export interface SOSReportDoc extends Document {
   recipients: SOSRecipient[];
   police: { name: string; phone: string | null; address: string | null };
   traffic: { name: string; phone: string | null; address: string | null };
+  discoveries: SosDiscovery[];
+  policeSources: SosSource[];
+  trafficSources: SosSource[];
 }
 
 const schema = new Schema<SOSReportDoc>(
@@ -55,6 +73,22 @@ const schema = new Schema<SOSReportDoc>(
       phone: { type: String, default: null },
       address: { type: String, default: null },
     },
+    discoveries: {
+      type: [
+        {
+          category: { type: String, enum: ["police", "traffic"], required: true },
+          name: { type: String, required: true },
+          phone: { type: String, default: null },
+          address: { type: String, default: null },
+          lat: { type: Number, default: null },
+          lng: { type: Number, default: null },
+          sourceUrl: { type: String, default: null },
+        },
+      ],
+      default: [],
+    },
+    policeSources: { type: [{ title: String, uri: String }], default: [] },
+    trafficSources: { type: [{ title: String, uri: String }], default: [] },
   },
   { timestamps: true }
 );

@@ -1,6 +1,7 @@
 import mongoose, { Document, Model, Schema, Types } from "mongoose";
 
 export type EvidenceSaveMode = "automatic" | "manual";
+export type SosDefaultMode = "automatic" | "manual";
 
 export interface UserDoc extends Document {
   name: string;
@@ -15,6 +16,7 @@ export interface UserDoc extends Document {
   isBlocked: boolean;
   invalidCount: number;
   evidenceSaveMode: EvidenceSaveMode;
+  sosDefaultMode: SosDefaultMode;
   autoSendPolice: boolean;
   autoSendTraffic: boolean;
   autoSendContactIds: Types.ObjectId[];
@@ -36,6 +38,7 @@ const schema = new Schema<UserDoc>(
     isBlocked: { type: Boolean, default: false },
     invalidCount: { type: Number, default: 0 },
     evidenceSaveMode: { type: String, enum: ["automatic", "manual"], default: "manual" },
+    sosDefaultMode: { type: String, enum: ["automatic", "manual"], default: "automatic" },
     autoSendPolice: { type: Boolean, default: false },
     autoSendTraffic: { type: Boolean, default: false },
     autoSendContactIds: [{ type: Schema.Types.ObjectId, ref: "TrustedContact" }],

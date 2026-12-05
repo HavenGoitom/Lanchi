@@ -7,6 +7,7 @@ import { publicUser } from "../utils/publicUser";
 
 export const userSettingsSchema = z.object({
   evidenceSaveMode: z.enum(["automatic", "manual"]).optional(),
+  sosDefaultMode: z.enum(["automatic", "manual"]).optional(),
   autoSendPolice: z.boolean().optional(),
   autoSendTraffic: z.boolean().optional(),
   autoSendContactIds: z.array(z.string()).optional(),
@@ -16,6 +17,7 @@ export const getUserSettings = asyncHandler(async (req: Request, res: Response) 
   const u = req.userDoc!;
   res.json({
     evidenceSaveMode: u.evidenceSaveMode,
+    sosDefaultMode: u.sosDefaultMode,
     autoSendPolice: u.autoSendPolice,
     autoSendTraffic: u.autoSendTraffic,
     autoSendContactIds: u.autoSendContactIds.map(String),
@@ -26,6 +28,7 @@ export const putUserSettings = asyncHandler(async (req: Request, res: Response) 
   const body = userSettingsSchema.parse(req.body);
   const user = req.userDoc!;
   if (body.evidenceSaveMode) user.evidenceSaveMode = body.evidenceSaveMode;
+  if (body.sosDefaultMode) user.sosDefaultMode = body.sosDefaultMode;
   if (typeof body.autoSendPolice === "boolean") user.autoSendPolice = body.autoSendPolice;
   if (typeof body.autoSendTraffic === "boolean") user.autoSendTraffic = body.autoSendTraffic;
   if (body.autoSendContactIds) {

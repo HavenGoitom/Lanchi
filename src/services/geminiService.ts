@@ -13,6 +13,27 @@ function client(): GoogleGenAI | null {
   return new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
 }
 
+export type SearchSource = { title: string; uri: string };
+
+export type GroundedText = { text: string; sources: SearchSource[] };
+
+function readSources(response: {
+  candidates?: Array<{
+    groundingMetadata?: {
+      groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+    };
+  }>;
+}): SearchSource[] {
+  const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+  const sources: SearchSource[] = [];
+  for (const chunk of chunks) {
+    const uri = chunk.web?.uri;
+    if (!uri) continue;
+    sources.push({ title: chunk.web?.title ?? "", uri });
+  }
+  return sources;
+}
+
 export function extractJson(text: string): unknown {
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const raw = (fence ? fence[1] : text).trim();
@@ -32,8 +53,8 @@ export function extractJson(text: string): unknown {
 
 export async function generateWithSearch(
   prompt: string,
-  timeoutMs = 45_000
-): Promise<string> {
+  timeoutMs = 25_000
+): Promise<GroundedText> {
   const ai = client();
   if (!ai) {
     throw new Error("Gemini is not configured");
@@ -56,7 +77,7 @@ export async function generateWithSearch(
     const response = await Promise.race([work, timeout]);
     const text = response.text ?? "";
     if (!text) throw new Error("Empty Gemini response");
-    return text;
+    return { text, sources: readSources(response) };
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
     if (msg.includes("429") || msg.toLowerCase().includes("resource exhausted")) {

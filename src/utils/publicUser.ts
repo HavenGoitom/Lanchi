@@ -9,6 +9,7 @@ export function publicUser(user: UserDoc) {
     isBlocked: user.isBlocked,
     invalidCount: user.invalidCount,
     evidenceSaveMode: user.evidenceSaveMode,
+    sosDefaultMode: user.sosDefaultMode,
     autoSendPolice: user.autoSendPolice,
     autoSendTraffic: user.autoSendTraffic,
     autoSendContactIds: user.autoSendContactIds.map(String),

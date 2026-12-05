@@ -4,7 +4,6 @@ import { env } from "../config/env";
 import { Admin } from "../models/Admin";
 import { AppSettings } from "../models/AppSettings";
 import { ResearchPaper } from "../models/ResearchPaper";
-import { TelegramContact } from "../models/TelegramContact";
 import { User } from "../models/User";
 import { ensureFacilitiesSeeded } from "../services/mentalHealthService";
 import { encryptText, sha256Hex } from "../utils/crypto";
@@ -23,7 +22,7 @@ async function seed(): Promise<void> {
   }
   const demoPhone = requirePhone("0911223344");
   if (!(await User.findOne({ phone: demoPhone }))) {
-    const fayda = "FAYDA-DEMO-0001";
+    const fayda = "1000000000000001";
     const enc = encryptText(fayda);
     await User.create({
       name: "Demo User",
@@ -36,12 +35,6 @@ async function seed(): Promise<void> {
       telegramChatId: "demo-chat",
     });
   }
-  const testPhone = requirePhone("0938532839");
-  await TelegramContact.findOneAndUpdate(
-    { phone: testPhone },
-    { phone: testPhone, chatId: "test-recipient-chat", isGroup: false },
-    { upsert: true }
-  );
   if ((await ResearchPaper.countDocuments()) === 0) {
     await ResearchPaper.create({
       title: "Seed notes on GBV in Ethiopia",
