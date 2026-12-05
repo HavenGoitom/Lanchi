@@ -1,0 +1,16 @@
+process.env.NODE_ENV = "test";
+process.env.PORT = "4000";
+process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/lanchi-test";
+process.env.JWT_SECRET = "test-user-jwt-secret-key";
+process.env.ADMIN_JWT_SECRET = "test-admin-jwt-secret-key";
+process.env.ENCRYPTION_KEY = "test-encryption-key-16";
+process.env.CLOUDINARY_CLOUD_NAME = "demo";
+process.env.CLOUDINARY_API_KEY = "key";
+process.env.CLOUDINARY_API_SECRET = "secret";
+process.env.TELEGRAM_BOT_TOKEN = "";
+process.env.TELEGRAM_BOT_USERNAME = "lanchi_test_bot";
+process.env.GEMINI_API_KEY = "test";
+process.env.GEMINI_MODEL = "gemini-2.0-flash";
+process.env.PUBLIC_BASE_URL = "http://localhost:4000";
+process.env.FIRST_ADMIN_EMAIL = "admin@lanchi.local";
+process.env.FIRST_ADMIN_PASSWORD = "ChangeMeAdmin1";

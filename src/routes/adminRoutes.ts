@@ -1,0 +1,25 @@
+import { Router } from "express";
+import * as a from "../controllers/adminController";
+import { adminAuth } from "../middleware/adminAuth";
+import { authLimiter } from "../middleware/rateLimits";
+import { memoryUpload } from "../middleware/upload";
+
+const r = Router();
+r.post("/login", authLimiter, a.adminLogin);
+r.put("/password", adminAuth, a.adminPassword);
+r.get("/settings", adminAuth, a.getAdminSettings);
+r.put("/settings", adminAuth, a.putAdminSettings);
+r.get("/users", adminAuth, a.listUsers);
+r.put("/users/:id/block", adminAuth, a.blockUser);
+r.put("/users/:id/unblock", adminAuth, a.unblockUser);
+r.get("/unblock-requests", adminAuth, a.listUnblockRequests);
+r.put("/unblock-requests/:id", adminAuth, a.decideUnblock);
+r.get("/sos-reports", adminAuth, a.listSosReports);
+r.post("/papers", adminAuth, memoryUpload.single("file"), a.createPaper);
+r.get("/papers", adminAuth, a.listPapers);
+r.delete("/papers/:id", adminAuth, a.deletePaper);
+r.post("/questionnaires/regenerate", adminAuth, a.regenerateQuestionnaires);
+r.get("/driver-reports", adminAuth, a.listDriverReportsAdmin);
+r.put("/driver-reports/:id", adminAuth, a.updateDriverReport);
+r.post("/telegram-group-link", adminAuth, a.telegramGroupLink);
+export default r;
