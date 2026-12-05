@@ -18,7 +18,7 @@ const envSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().optional().default(""),
   TELEGRAM_BOT_USERNAME: z.string().optional().default(""),
   GEMINI_API_KEY: z.string().optional().default(""),
-  GEMINI_MODEL: z.string().default("gemini-2.0-flash"),
+  GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
   PUBLIC_BASE_URL: z.string().default("http://localhost:4000"),
   FIRST_ADMIN_EMAIL: z.string().email(),
   FIRST_ADMIN_PASSWORD: z.string().min(6),

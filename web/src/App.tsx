@@ -171,7 +171,7 @@ function AuthPage({ onLogin }: { onLogin: (token: string, user: User, link?: str
             <ActionButton type="submit" className="button-primary button-wide" disabled={busy || !canSubmit}>{busy ? t("auth.busy") : mode === "login" ? t("auth.loginSubmit") : t("auth.registerSubmit")} <ArrowRight size={17} /></ActionButton>
           </form>
           <div className="auth-help"><Shield size={16} /> {t("auth.help")}</div>
-          {telegramUrl && <a className="text-link" href={telegramUrl}>Continue linking Telegram <ArrowRight size={15} /></a>}
+          {telegramUrl && <a className="text-link" href={telegramUrl}>{t("auth.continueTelegram")} <ArrowRight size={15} /></a>}
         </section>
       </div>
       <p className="auth-foot">{t("auth.foot")}</p>
@@ -455,7 +455,7 @@ function LearnPage() {
   const question = questions[index];
   const copy = isAmharic
     ? { eyebrow: "በራስዎ ፍጥነት", title: "አብረን እንማር", description: "ለእርስዎ ተስማሚ የሆነውን ይምረጡ። መቼም ማቆም ይችላሉ።", risk: "የደህንነት ግንዛቤ", myths: "እውነት ወይስ ሐሰት", true: "እውነት", false: "ሐሰት", skip: "ዝለል", next: "ቀጣይ", finish: "ጨርስ", restart: "እንደገና ጀምር", done: "ጥሩ ሥራ። ጊዜ ወስደው አሰቡበት።" }
-    : { eyebrow: t("learn.eyebrow"), title: t("learn.title"), description: t("learn.description"), risk: t("learn.risk"), myths: t("learn.myths"), true: t("learn.true"), false: t("learn.false"), skip: "Skip", next: t("learn.next"), finish: "Finish", restart: "Start again", done: "Well done for taking time to reflect." };
+    : { eyebrow: t("learn.eyebrow"), title: t("learn.title"), description: t("learn.description"), risk: t("learn.risk"), myths: t("learn.myths"), true: t("learn.true"), false: t("learn.false"), skip: t("learn.skip"), next: t("learn.next"), finish: t("learn.finish"), restart: t("learn.restart"), done: t("learn.done") };
   const answered = (answer: boolean) => {
     if (selected !== null) return;
     setSelected(answer);
@@ -466,7 +466,7 @@ function LearnPage() {
     if (index >= questions.length - 1) setComplete(true);
     else { setIndex((current) => current + 1); setSelected(null); setShowExplanation(false); }
   };
-  return <div className="page-stack"><div className="learn-title"><PageTitle eyebrow={copy.eyebrow} title={copy.title} description={copy.description} /></div><div className="quiz-tabs"><button className={module === "risk" ? "active" : ""} onClick={() => setModule("risk")}><ShieldCheck size={17} /> {copy.risk}</button><button className={module === "myths" ? "active" : ""} onClick={() => setModule("myths")}><CircleHelp size={17} /> {copy.myths}</button></div>{error && <Notice tone="error">{error}</Notice>}{loading ? <div className="surface-card quiz-loading"><div className="loading-mark"><BrandMark size={42} /></div><span>Preparing a thoughtful set of questions…</span></div> : complete ? <section className="surface-card completion-card"><div className="completion-star">✦</div><h2>{copy.done}</h2>{module === "myths" && <p>Your quiz score: <b>{score} / {questions.length}</b></p>}<ActionButton className="button-primary" onClick={() => void loadQuestions()}>{copy.restart} <ArrowRight size={15} /></ActionButton></section> : question ? <section className="surface-card quiz-card"><div className="quiz-progress"><span>{String(index + 1).padStart(2, "0")} <i>/</i> {String(questions.length).padStart(2, "0")}</span><div><span style={{ width: `${((index + 1) / questions.length) * 100}%` }} /></div><span className="quiz-kind">{module === "risk" ? question.category : "REFLECT"}</span></div><motion.div key={`${module}-${question.id}-${language}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="quiz-question"><div className="quiz-spark">✦</div><h2>{module === "risk" ? question.question : question.statement}</h2>{module === "risk" && <p className="quiz-understand">{question.understandThisQuestion}</p>}</motion.div>{module === "myths" ? <div className="answer-options"><button className={selected === true ? question.answer ? "correct" : "incorrect" : ""} disabled={selected !== null} onClick={() => answered(true)}><span className="answer-letter">T</span>{copy.true}</button><button className={selected === false ? question.answer === false ? "correct" : "incorrect" : ""} disabled={selected !== null} onClick={() => answered(false)}><span className="answer-letter">F</span>{copy.false}</button></div> : <div className="answer-options"><button className={selected === true ? "selected-answer" : ""} disabled={selected !== null} onClick={() => answered(true)}><span className="answer-letter">✓</span>{isAmharic ? "አዎ" : "Yes"}</button><button className={selected === false ? "selected-answer" : ""} disabled={selected !== null} onClick={() => answered(false)}><span className="answer-letter">—</span>{isAmharic ? "እርግጠኛ አይደለሁም" : "I’m not sure"}</button></div>}{showExplanation && <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} className="explanation-box"><Sparkles size={17} /><p>{module === "myths" ? question.explanation : question.understandThisQuestion}</p></motion.div>}<div className="quiz-controls">{index > 0 && <button className="button-quiet" onClick={() => { setIndex((i) => i - 1); setSelected(null); setShowExplanation(false); }}><ChevronLeft size={16} /> Back</button>}<span>{selected !== null ? "Take your time. There’s no wrong pace." : "You can skip any question."}</span><ActionButton className="button-primary" onClick={next}>{selected === null && index < questions.length - 1 ? copy.skip : index === questions.length - 1 ? copy.finish : copy.next} <ArrowRight size={15} /></ActionButton></div></section> : <div className="surface-card empty-block">No questions are available right now.</div>}<p className="gentle-note"><Heart size={15} /> This is a reflection tool, not a diagnosis. You decide what feels useful.</p></div>;
+  return <div className="page-stack"><div className="learn-title"><PageTitle eyebrow={copy.eyebrow} title={copy.title} description={copy.description} /></div><div className="quiz-tabs"><button className={module === "risk" ? "active" : ""} onClick={() => setModule("risk")}><ShieldCheck size={17} /> {copy.risk}</button><button className={module === "myths" ? "active" : ""} onClick={() => setModule("myths")}><CircleHelp size={17} /> {copy.myths}</button></div>{error && <Notice tone="error">{error}</Notice>}{loading ? <div className="surface-card quiz-loading"><div className="loading-mark"><BrandMark size={42} /></div><span>{t("learn.preparing")}</span></div> : complete ? <section className="surface-card completion-card"><div className="completion-star">✦</div><h2>{copy.done}</h2>{module === "myths" && <p>{t("learn.score", { score, total: questions.length })}</p>}<ActionButton className="button-primary" onClick={() => void loadQuestions()}>{copy.restart} <ArrowRight size={15} /></ActionButton></section> : question ? <section className="surface-card quiz-card"><div className="quiz-progress"><span>{String(index + 1).padStart(2, "0")} <i>/</i> {String(questions.length).padStart(2, "0")}</span><div><span style={{ width: `${((index + 1) / questions.length) * 100}%` }} /></div><span className="quiz-kind">{module === "risk" ? question.category : t("learn.reflect")}</span></div><motion.div key={`${module}-${question.id}-${language}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="quiz-question"><div className="quiz-spark">✦</div><h2>{module === "risk" ? question.question : question.statement}</h2>{module === "risk" && <p className="quiz-understand">{question.understandThisQuestion}</p>}</motion.div>{module === "myths" ? <div className="answer-options"><button className={selected === true ? question.answer ? "correct" : "incorrect" : ""} disabled={selected !== null} onClick={() => answered(true)}><span className="answer-letter">T</span>{copy.true}</button><button className={selected === false ? question.answer === false ? "correct" : "incorrect" : ""} disabled={selected !== null} onClick={() => answered(false)}><span className="answer-letter">F</span>{copy.false}</button></div> : <div className="answer-options"><button className={selected === true ? "selected-answer" : ""} disabled={selected !== null} onClick={() => answered(true)}><span className="answer-letter">✓</span>{t("learn.yes")}</button><button className={selected === false ? "selected-answer" : ""} disabled={selected !== null} onClick={() => answered(false)}><span className="answer-letter">—</span>{t("learn.notSure")}</button></div>}{showExplanation && <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} className="explanation-box"><Sparkles size={17} /><p>{module === "myths" ? question.explanation : question.understandThisQuestion}</p></motion.div>}<div className="quiz-controls">{index > 0 && <button className="button-quiet" onClick={() => { setIndex((i) => i - 1); setSelected(null); setShowExplanation(false); }}><ChevronLeft size={16} /> {t("learn.back")}</button>}<span>{selected !== null ? t("learn.takeYourTime") : t("learn.canSkip")}</span><ActionButton className="button-primary" onClick={next}>{selected === null && index < questions.length - 1 ? copy.skip : index === questions.length - 1 ? copy.finish : copy.next} <ArrowRight size={15} /></ActionButton></div></section> : <div className="surface-card empty-block">{t("learn.noQuestions")}</div>}<p className="gentle-note"><Heart size={15} /> {t("learn.disclaimer")}</p></div>;
 }
 
 function ToolsPage() {
@@ -815,22 +815,24 @@ export default function App() {
   }, []);
 
   return (
-    <Routes>
-      <Route path="/" element={loading ? <Loading /> : token ? <Navigate to={user?.isBlocked ? "/blocked" : "/home"} replace /> : <AuthPage onLogin={onLogin} />} />
-      <Route path="/admin/*" element={<AdminApp />} />
-      <Route element={<RequireUser user={user} loading={loading} onLogout={logout} />}>
-        <Route path="/home" element={user ? <HomePage user={user} /> : <Loading />} />
-        <Route path="/home/history" element={<HistoryPage />} />
-        <Route path="/contacts" element={<ContactsPage />} />
-        <Route path="/telegram-link" element={user ? <TelegramPage user={user} /> : <Loading />} />
-        <Route path="/mekta" element={<ChatPage />} />
-        <Route path="/learn" element={<LearnPage />} />
-        <Route path="/tools/*" element={<ToolsPage />} />
-        <Route path="/account" element={user ? <AccountPage user={user} onLogout={logout} /> : <Loading />} />
-        <Route path="/blocked" element={user ? <BlockedPage user={user} /> : <Loading />} />
-        <Route path="*" element={<Navigate to="/home" replace />} />
-      </Route>
+    <>
+      <Routes>
+        <Route path="/" element={loading ? <Loading /> : token ? <Navigate to={user?.isBlocked ? "/blocked" : "/home"} replace /> : <AuthPage onLogin={onLogin} />} />
+        <Route path="/admin/*" element={<AdminApp />} />
+        <Route element={<RequireUser user={user} loading={loading} onLogout={logout} />}>
+          <Route path="/home" element={user ? <HomePage user={user} /> : <Loading />} />
+          <Route path="/home/history" element={<HistoryPage />} />
+          <Route path="/contacts" element={<ContactsPage />} />
+          <Route path="/telegram-link" element={user ? <TelegramPage user={user} /> : <Loading />} />
+          <Route path="/mekta" element={<ChatPage />} />
+          <Route path="/learn" element={<LearnPage />} />
+          <Route path="/tools/*" element={<ToolsPage />} />
+          <Route path="/account" element={user ? <AccountPage user={user} onLogout={logout} /> : <Loading />} />
+          <Route path="/blocked" element={user ? <BlockedPage user={user} /> : <Loading />} />
+          <Route path="*" element={<Navigate to="/home" replace />} />
+        </Route>
+      </Routes>
       <FloatingLanguageSwitcher />
-    </Routes>
+    </>
   );
 }

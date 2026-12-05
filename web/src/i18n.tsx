@@ -1,4 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext, useContext, useEffect, useMemo, useRef, useState,
+  type PointerEvent as ReactPointerEvent, type ReactNode,
+} from "react";
 import { Globe } from "lucide-react";
 
 export type Language = "amharic" | "english";
@@ -164,6 +167,21 @@ const en: Dict = {
   "learn.submit": "Submit",
   "learn.true": "True",
   "learn.false": "False",
+  "learn.skip": "Skip",
+  "learn.finish": "Finish",
+  "learn.restart": "Start again",
+  "learn.done": "Well done for taking time to reflect.",
+  "learn.preparing": "Preparing a thoughtful set of questions…",
+  "learn.score": "Your quiz score: {score} / {total}",
+  "learn.back": "Back",
+  "learn.takeYourTime": "Take your time. There's no wrong pace.",
+  "learn.canSkip": "You can skip any question.",
+  "learn.reflect": "REFLECT",
+  "learn.noQuestions": "No questions are available right now.",
+  "learn.disclaimer": "This is a reflection tool, not a diagnosis. You decide what feels useful.",
+  "learn.yes": "Yes",
+  "learn.notSure": "I'm not sure",
+  "auth.continueTelegram": "Continue linking Telegram",
   // Tools
   "tools.eyebrow": "MORE SUPPORT",
   "tools.title": "Your tools",
@@ -499,6 +517,21 @@ const am: Dict = {
   "learn.submit": "አስገባ",
   "learn.true": "እውነት",
   "learn.false": "ሐሰት",
+  "learn.skip": "ዝለል",
+  "learn.finish": "ጨርስ",
+  "learn.restart": "እንደገና ጀምር",
+  "learn.done": "ጥሩ ሥራ። ጊዜ ወስደው አሰቡበት።",
+  "learn.preparing": "በግምገማ የተዘጋጀ የጥያቄ ስብስብ እየተዘጋጀ ነው…",
+  "learn.score": "የፈተናዎ ውጤት፡ {score} / {total}",
+  "learn.back": "ተመለስ",
+  "learn.takeYourTime": "ጊዜዎን ይውሰዱ። የተሳሳተ ፍጥነት የለም።",
+  "learn.canSkip": "ማንኛውንም ጥያቄ መዝለል ይችላሉ።",
+  "learn.reflect": "ያስቡ",
+  "learn.noQuestions": "አሁን ምንም ጥያቄ የለም።",
+  "learn.disclaimer": "ይህ የማሰብ መሳሪያ ነው፣ ሕመም ማወቅ አይደለም። የተጠቃሚው ነው የሚመረጥበት።",
+  "learn.yes": "አዎ",
+  "learn.notSure": "እርግጠኛ አይደለሁም",
+  "auth.continueTelegram": "ቴሌግራም መገናኘትን ይቀጥሉ",
   "tools.eyebrow": "ተጨማሪ ድጋፍ",
   "tools.title": "መሳሪያዎችዎ",
   "tools.description": "ድጋፍን አቅራቢነት ለመቆየት የግልና ተግባራዊ መንገዶች።",
@@ -684,6 +717,42 @@ function format(template: string, vars?: Record<string, string | number>): strin
   );
 }
 
+type FloatingPosition = { left: number; top: number };
+type DragState = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startLeft: number;
+  startTop: number;
+  moved: boolean;
+};
+
+const FLOATING_POSITION_KEY = "lanchy_language_position";
+
+function getStoredFloatingPosition(): FloatingPosition | null {
+  const saved = localStorage.getItem(FLOATING_POSITION_KEY);
+  if (!saved) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(saved);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "left" in parsed &&
+      "top" in parsed &&
+      typeof parsed.left === "number" &&
+      Number.isFinite(parsed.left) &&
+      typeof parsed.top === "number" &&
+      Number.isFinite(parsed.top)
+    ) {
+      return { left: parsed.left, top: parsed.top };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 interface LanguageContextValue {
   language: Language;
   setLanguage: (language: Language) => void;
@@ -727,8 +796,91 @@ export function useLanguage(): LanguageContextValue {
 export function FloatingLanguageSwitcher() {
   const { language, setLanguage, t } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<FloatingPosition | null>(getStoredFloatingPosition);
+  const [dragging, setDragging] = useState(false);
+  const fabRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const suppressClickRef = useRef(false);
+
+  function clampPosition(next: FloatingPosition): FloatingPosition {
+    const fab = fabRef.current;
+    const maxLeft = Math.max(0, window.innerWidth - (fab?.offsetWidth ?? 0));
+    const maxTop = Math.max(0, window.innerHeight - (fab?.offsetHeight ?? 0));
+    return {
+      left: Math.min(maxLeft, Math.max(0, next.left)),
+      top: Math.min(maxTop, Math.max(0, next.top)),
+    };
+  }
+
+  useEffect(() => {
+    if (!position) return;
+    const bounded = clampPosition(position);
+    if (bounded.left !== position.left || bounded.top !== position.top) {
+      setPosition(bounded);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (position) localStorage.setItem(FLOATING_POSITION_KEY, JSON.stringify(position));
+  }, [position]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setPosition((current) => current ? clampPosition(current) : null);
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0) return;
+    const fab = fabRef.current;
+    if (!fab) return;
+    const rect = fab.getBoundingClientRect();
+    suppressClickRef.current = false;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startLeft: rect.left,
+      startTop: rect.top,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(deltaX, deltaY) < 5) return;
+    drag.moved = true;
+    setDragging(true);
+    setPosition(clampPosition({
+      left: drag.startLeft + deltaX,
+      top: drag.startTop + deltaY,
+    }));
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.moved) suppressClickRef.current = true;
+    dragRef.current = null;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
   return (
-    <div className="lang-fab">
+    <div
+      ref={fabRef}
+      className={`lang-fab${dragging ? " dragging" : ""}${position && position.left < 140 ? " menu-align-left" : ""}`}
+      style={position ? { left: position.left, top: position.top, right: "auto", bottom: "auto" } : undefined}
+    >
       {open && (
         <div className="lang-menu" role="menu">
           <button
@@ -749,8 +901,19 @@ export function FloatingLanguageSwitcher() {
       )}
       <button
         type="button"
-        className="lang-fab-button"
-        onClick={() => setOpen((value) => !value)}
+        className={`lang-fab-button${dragging ? " dragging" : ""}`}
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+        onClick={() => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
+          setOpen((value) => !value);
+        }}
         aria-label={t("lang.label")}
         title={t("lang.label")}
       >
