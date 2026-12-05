@@ -423,12 +423,14 @@ function ChatPage() {
     } catch (err) { setError(friendlyError(err)); }
     finally { setBusy(false); }
   }
-  const isAmharic = language === "amharic";
-  const greeting = isAmharic ? t("chat.greetingAm") : t("chat.greetingEn");
-  const suggestions = isAmharic
-    ? [t("chat.suggestion1Am"), t("chat.suggestion2Am"), t("chat.suggestion3Am")]
-    : [t("chat.suggestion1"), t("chat.suggestion2"), t("chat.suggestion3")];
-  return <div className="page-stack chat-page"><div className="chat-title"><div><div className="eyebrow">{t("chat.eyebrow")}</div><h1>{t("chat.title")}</h1><p>{t("chat.subtitle")}</p></div></div><section className="chat-panel"><div className="chat-scroll"><div className="chat-greeting"><div className="chat-character"><Mekta mood={busy ? "thinking" : messages.length ? "replying" : "idle"} /></div><div className="greeting-bubble"><span className="eyebrow">{t("chat.companionLabel")}</span><p>{greeting}</p></div></div>{messages.length === 0 && <div className="suggestion-wrap"><div className="suggestion-label">{t("chat.startLabel")}</div><div className="suggestions">{suggestions.map((chip) => <button key={chip} onClick={() => void sendMessage(chip)}>{chip} <ArrowRight size={13} /></button>)}</div></div>}{messages.map((message, index) => <div key={`${index}-${message.role}`} className={`chat-message ${message.role === "user" ? "from-user" : "from-mekta"}`}>{message.role === "assistant" && <span className="mini-mekta"><Mekta size="small" mood="replying" /></span>}<p>{message.text}</p></div>)}{busy && <div className="chat-message from-mekta"><span className="mini-mekta"><Mekta size="small" mood="thinking" /></span><span className="typing-dots"><i /><i /><i /></span></div>}<div ref={endRef} /></div>{error && <Notice tone="error" onClose={() => setError("")}>{error}</Notice>}<form className="chat-compose" onSubmit={(event) => { event.preventDefault(); void sendMessage(); }}><button type="button" className="compose-plus" aria-label={t("chat.composeTitle")} title={t("chat.composeTitle")}><Plus size={20} /></button><input value={input} onChange={(event) => setInput(event.target.value)} placeholder={isAmharic ? t("chat.placeholderAm") : t("chat.placeholderEn")} aria-label={t("chat.sendAria")} /><button className="send-button" type="submit" disabled={!input.trim() || busy} aria-label={t("chat.sendAria")}><Send size={18} /></button></form><div className="chat-footnote"><ShieldCheck size={14} /> {t("chat.footnote")}</div></section></div>;
+  const chatSuffix = { english: "En", amharic: "Am", oromo: "Om", tigrinya: "Ti", somali: "So", afar: "Aa" }[language];
+  const greeting = t(`chat.greeting${chatSuffix}`);
+  const suggestions = [
+    t(`chat.suggestion1${chatSuffix}`),
+    t(`chat.suggestion2${chatSuffix}`),
+    t(`chat.suggestion3${chatSuffix}`),
+  ];
+  return <div className="page-stack chat-page"><div className="chat-title"><div><div className="eyebrow">{t("chat.eyebrow")}</div><h1>{t("chat.title")}</h1><p>{t("chat.subtitle")}</p></div></div><section className="chat-panel"><div className="chat-scroll"><div className="chat-greeting"><div className="chat-character"><Mekta mood={busy ? "thinking" : messages.length ? "replying" : "idle"} /></div><div className="greeting-bubble"><span className="eyebrow">{t("chat.companionLabel")}</span><p>{greeting}</p></div></div>{messages.length === 0 && <div className="suggestion-wrap"><div className="suggestion-label">{t("chat.startLabel")}</div><div className="suggestions">{suggestions.map((chip) => <button key={chip} onClick={() => void sendMessage(chip)}>{chip} <ArrowRight size={13} /></button>)}</div></div>}{messages.map((message, index) => <div key={`${index}-${message.role}`} className={`chat-message ${message.role === "user" ? "from-user" : "from-mekta"}`}>{message.role === "assistant" && <span className="mini-mekta"><Mekta size="small" mood="replying" /></span>}<p>{message.text}</p></div>)}{busy && <div className="chat-message from-mekta"><span className="mini-mekta"><Mekta size="small" mood="thinking" /></span><span className="typing-dots"><i /><i /><i /></span></div>}<div ref={endRef} /></div>{error && <Notice tone="error" onClose={() => setError("")}>{error}</Notice>}<form className="chat-compose" onSubmit={(event) => { event.preventDefault(); void sendMessage(); }}><button type="button" className="compose-plus" aria-label={t("chat.composeTitle")} title={t("chat.composeTitle")}><Plus size={20} /></button><input value={input} onChange={(event) => setInput(event.target.value)} placeholder={t(`chat.placeholder${chatSuffix}`)} aria-label={t("chat.sendAria")} /><button className="send-button" type="submit" disabled={!input.trim() || busy} aria-label={t("chat.sendAria")}><Send size={18} /></button></form><div className="chat-footnote"><ShieldCheck size={14} /> {t("chat.footnote")}</div></section></div>;
 }
 
 function LearnPage() {
@@ -442,7 +444,6 @@ function LearnPage() {
   const [error, setError] = useState("");
   const [score, setScore] = useState(0);
   const [complete, setComplete] = useState(false);
-  const isAmharic = language === "amharic";
   const loadQuestions = useCallback(async () => {
     setLoading(true); setError(""); setSelected(null); setShowExplanation(false); setIndex(0); setScore(0); setComplete(false);
     try {
@@ -453,9 +454,7 @@ function LearnPage() {
   }, [language, module]);
   useEffect(() => { void loadQuestions(); }, [loadQuestions]);
   const question = questions[index];
-  const copy = isAmharic
-    ? { eyebrow: "በራስዎ ፍጥነት", title: "አብረን እንማር", description: "ለእርስዎ ተስማሚ የሆነውን ይምረጡ። መቼም ማቆም ይችላሉ።", risk: "የደህንነት ግንዛቤ", myths: "እውነት ወይስ ሐሰት", true: "እውነት", false: "ሐሰት", skip: "ዝለል", next: "ቀጣይ", finish: "ጨርስ", restart: "እንደገና ጀምር", done: "ጥሩ ሥራ። ጊዜ ወስደው አሰቡበት።" }
-    : { eyebrow: t("learn.eyebrow"), title: t("learn.title"), description: t("learn.description"), risk: t("learn.risk"), myths: t("learn.myths"), true: t("learn.true"), false: t("learn.false"), skip: t("learn.skip"), next: t("learn.next"), finish: t("learn.finish"), restart: t("learn.restart"), done: t("learn.done") };
+  const copy = { eyebrow: t("learn.eyebrow"), title: t("learn.title"), description: t("learn.description"), risk: t("learn.risk"), myths: t("learn.myths"), true: t("learn.true"), false: t("learn.false"), skip: t("learn.skip"), next: t("learn.next"), finish: t("learn.finish"), restart: t("learn.restart"), done: t("learn.done") };
   const answered = (answer: boolean) => {
     if (selected !== null) return;
     setSelected(answer);

@@ -1,7 +1,7 @@
 import { languageSchema } from "../src/utils/language";
 
 describe("language selection", () => {
-  it.each(["amharic", "english"])("accepts %s", (language) => {
+  it.each(["amharic", "english", "oromo", "tigrinya", "somali", "afar"])("accepts %s", (language) => {
     expect(languageSchema.parse(language)).toBe(language);
   });
 

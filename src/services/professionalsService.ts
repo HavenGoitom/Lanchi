@@ -3,7 +3,7 @@ import { ProfessionalItem, ProfessionalsCache } from "../models/ProfessionalsCac
 import { AppError } from "../utils/errors";
 import { normalizeEthiopianPhone } from "../utils/phone";
 import { extractJson, GeminiRateLimitError, generateWithSearch } from "./geminiService";
-import type { Language } from "../utils/language";
+import { LANGUAGE_LABELS, type Language } from "../utils/language";
 
 const itemSchema = z.object({
   name: z.string(),
@@ -27,7 +27,7 @@ export async function searchProfessionals(
   if (cached) return cached.items as ProfessionalItem[];
 
   const extra = query?.trim() ? ` Extra user request: ${query.trim()}.` : "";
-  const requestedLanguage = language === "amharic" ? "Amharic (አማርኛ)" : "English";
+  const requestedLanguage = LANGUAGE_LABELS[language];
   const prompt = `You find mental health professionals in Addis Ababa, Ethiopia. Use Google Search. Return only psychologists and psychiatrists with a phone number found on a real page. Prefer the most recently updated sources. Respond ONLY with JSON [{name,type,phone,address,subCity,sourceUrl}]. Never invent a number. If unsure, omit it. Keep names, phone numbers, and source URLs as found; write descriptive address and subCity text in ${requestedLanguage}.${extra}`;
 
   try {

@@ -3,7 +3,7 @@ import { QuestionnaireCache } from "../models/QuestionnaireCache";
 import { getSettings } from "./settingsService";
 import { getResearchText } from "./papersService";
 import { extractJson, generateText } from "./geminiService";
-import type { Language } from "../utils/language";
+import { LANGUAGE_LABELS, type Language } from "../utils/language";
 
 const RISK_CATEGORIES = [
   "Coercive Control",
@@ -121,7 +121,7 @@ function fallbackRisk(count: number, language: Language = "english"): RiskQuesti
     },
   ];
   const questions = spreadCategories(all, count);
-  if (language === "english") return questions;
+  if (language !== "amharic") return questions;
   return questions.map((question) => {
     const translated = amharicRisk[question.id];
     return translated
@@ -227,7 +227,7 @@ function fallbackMyths(count: number, language: Language = "english"): MythQuest
     },
   ];
   const questions = all.slice(0, count);
-  if (language === "english") return questions;
+  if (language !== "amharic") return questions;
   return questions.map((question) => {
     const translated = amharicMyths[question.id];
     return translated
@@ -347,7 +347,7 @@ const amharicMyths: Record<string, Pick<MythQuestion, "statement" | "explanation
 };
 
 async function generateRisk(count: number, research: string, language: Language): Promise<RiskQuestion[]> {
-  const requestedLanguage = language === "amharic" ? "Amharic (አማርኛ)" : "English";
+  const requestedLanguage = LANGUAGE_LABELS[language];
   const prompt = `Using the research below, write ORIGINAL questionnaire items (do not copy any existing public questionnaire wording) for people who worry a friend or family member in Ethiopia may be at risk of gender-based violence. Write all user-facing text in ${requestedLanguage}. Keep category values in English exactly as listed.
 
 Return ONLY JSON: an array of exactly ${count} objects with keys id, category, question, understandThisQuestion.
@@ -360,7 +360,7 @@ RESEARCH:\n${research}`;
 }
 
 async function generateMyths(count: number, research: string, language: Language): Promise<MythQuestion[]> {
-  const requestedLanguage = language === "amharic" ? "Amharic (አማርኛ)" : "English";
+  const requestedLanguage = LANGUAGE_LABELS[language];
   const prompt = `Using the research below, write ORIGINAL true/false statements that challenge common myths about gender-based violence in Ethiopia (for example: that substance use or the survivor's behaviour causes abuse, or that abuse is only physical). Do not copy wording from any public quiz. Write statement and explanation in ${requestedLanguage}.
 
 Return ONLY JSON: an array of exactly ${count} objects with keys id, statement, answer (boolean), explanation.
