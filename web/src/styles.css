@@ -351,6 +351,14 @@ h1, h2, h3 { font-family: Manrope, "DM Sans", sans-serif; color: var(--plum); }
 .scale-dots { display: inline-flex; gap: 4px; }
 .scale-dots i { width: 6px; height: 6px; border-radius: 50%; background: #e4deee; }
 .scale-dots i.on { background: #8a6fd4; }
+.category-intro { margin-bottom: 24px; }
+.category-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; max-width: 520px; margin: 0 auto; }
+.category-picker button { display: flex; align-items: center; gap: 11px; min-height: 47px; padding: 0 15px; border: 1px solid #e9e5ee; border-radius: 13px; background: #fff; color: #6d6579; font-size: 11px; text-align: left; }
+.category-picker button:hover:not(:disabled), .category-picker button.selected-answer { border-color: #b6a2ec; background: #f7f3ff; color: #5f47a1; }
+.category-picker button.selected-answer { font-weight: 700; }
+.category-check { width: 20px; height: 20px; border-radius: 7px; border: 1px solid #ddd5ea; display: grid; place-items: center; color: #fff; flex: 0 0 auto; }
+.category-picker button.selected-answer .category-check { background: #7b5cd6; border-color: #7b5cd6; }
+.category-controls { margin-top: 24px; }
 .assess-result-head { text-align: center; margin: 6px 0 24px; }
 .assess-overall { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; }
 .assess-score { font-family: Georgia, serif; font-size: 38px; color: #4b3d69; }

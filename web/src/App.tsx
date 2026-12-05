@@ -551,6 +551,8 @@ function LearnPage() {
   const [assessResult, setAssessResult] = useState<AssessmentResult | null>(null);
   const [assessReply, setAssessReply] = useState("");
   const [assessSessionId, setAssessSessionId] = useState<string>();
+  const [assessStarted, setAssessStarted] = useState(false);
+  const [selectedCats, setSelectedCats] = useState<string[]>([...ASSESSMENT_CATEGORIES]);
 
   const loadAssessment = useCallback(async () => {
     setAssessLoading(true); setError("");
@@ -558,6 +560,7 @@ function LearnPage() {
       const data = await api<{ questions: AssessmentQuestion[] }>(`/api/questionnaire/assessment?language=${language}`);
       setAssessQuestions(data.questions);
       setAssessIndex(0); setAnswers({}); setAssessResult(null); setAssessReply(""); setAssessSessionId(undefined);
+      setAssessStarted(false); setSelectedCats([...ASSESSMENT_CATEGORIES]);
     } catch (err) { setError(friendlyError(err)); }
     finally { setAssessLoading(false); }
   }, [language]);
@@ -566,8 +569,17 @@ function LearnPage() {
 
   const copy = { eyebrow: t("learn.eyebrow"), title: t("learn.title"), description: t("learn.description"), next: t("learn.next"), finish: t("learn.finish"), restart: t("learn.restart") };
 
-  const assessQuestion = assessQuestions[assessIndex];
-  const isLastAssess = assessIndex >= assessQuestions.length - 1;
+  // Only the categories the person ticked before starting.
+  const activeQuestions = assessQuestions.filter((question) => selectedCats.includes(question.cat));
+  const toggleCategory = (cat: string) => {
+    setSelectedCats((current) => current.includes(cat) ? current.filter((item) => item !== cat) : [...current, cat]);
+  };
+  const startCheck = () => {
+    setAssessIndex(0); setAnswers({}); setAssessStarted(true);
+  };
+
+  const assessQuestion = activeQuestions[assessIndex];
+  const isLastAssess = assessIndex >= activeQuestions.length - 1;
   const answeredCount = Object.keys(answers).length;
   const chooseAnswer = (value: number) => {
     if (!assessQuestion) return;
@@ -596,12 +608,18 @@ function LearnPage() {
       <div className="assess-actions"><button className="button-primary" onClick={() => navigate("/mekta", { state: { sessionId: assessSessionId, intro: assessReply } })}>{t("learn.keepTalking")} <ArrowRight size={15} /></button><button className="button-quiet" onClick={() => void loadAssessment()}>{copy.restart}</button></div>
       <p className="gentle-note assess-note"><Heart size={15} /> {t("learn.assessSelfCheckNote")}</p>
     </section>
+  ) : !assessStarted ? (
+    <section className="surface-card quiz-card">
+      <div className="quiz-question category-intro"><div className="quiz-spark">✦</div><h2>{t("learn.pickTitle")}</h2><p className="quiz-understand">{t("learn.pickHint")}</p></div>
+      <div className="category-picker">{ASSESSMENT_CATEGORIES.map((cat) => <button key={cat} type="button" className={selectedCats.includes(cat) ? "selected-answer" : ""} aria-pressed={selectedCats.includes(cat)} onClick={() => toggleCategory(cat)}><span className="category-check">{selectedCats.includes(cat) && <Check size={14} />}</span>{t(`learn.cat.${cat}`)}</button>)}</div>
+      <div className="quiz-controls category-controls"><span>{selectedCats.length}/{ASSESSMENT_CATEGORIES.length}</span><ActionButton className="button-primary" disabled={selectedCats.length === 0} onClick={startCheck}>{t("learn.start")} <ArrowRight size={15} /></ActionButton></div>
+    </section>
   ) : assessQuestion ? (
     <section className="surface-card quiz-card">
-      <div className="quiz-progress"><span>{String(assessIndex + 1).padStart(2, "0")} <i>/</i> {String(assessQuestions.length).padStart(2, "0")}</span><div><span style={{ width: `${((assessIndex + 1) / assessQuestions.length) * 100}%` }} /></div><span className="quiz-kind">{t(`learn.cat.${assessQuestion.cat}`)}</span></div>
+      <div className="quiz-progress"><span>{String(assessIndex + 1).padStart(2, "0")} <i>/</i> {String(activeQuestions.length).padStart(2, "0")}</span><div><span style={{ width: `${((assessIndex + 1) / activeQuestions.length) * 100}%` }} /></div><span className="quiz-kind">{t(`learn.cat.${assessQuestion.cat}`)}</span></div>
       <motion.div key={`assess-${assessQuestion.id}-${language}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="quiz-question"><div className="quiz-spark">✦</div><h2>{assessQuestion.text}</h2><p className="quiz-understand">{t("learn.scaleHint")}</p></motion.div>
       <div className="scale-options">{[1, 2, 3, 4, 5].map((value) => <button key={value} className={answers[assessQuestion.id] === value ? "selected-answer" : ""} onClick={() => chooseAnswer(value)}><span>{t(`learn.scale.${value}`)}</span><span className="scale-dots">{[1, 2, 3, 4, 5].map((dot) => <i key={dot} className={dot <= value ? "on" : ""} />)}</span></button>)}</div>
-      <div className="quiz-controls">{assessIndex > 0 && <button className="button-quiet" onClick={() => setAssessIndex((current) => current - 1)}><ChevronLeft size={16} /> {t("learn.back")}</button>}<span>{answeredCount}/{assessQuestions.length}</span>{isLastAssess ? <ActionButton className="button-primary" disabled={assessBusy || answers[assessQuestion.id] === undefined} onClick={() => void submitAssessment()}>{assessBusy ? t("auth.busy") : copy.finish} <ArrowRight size={15} /></ActionButton> : <ActionButton className="button-primary" disabled={answers[assessQuestion.id] === undefined} onClick={() => setAssessIndex((current) => current + 1)}>{copy.next} <ArrowRight size={15} /></ActionButton>}</div>
+      <div className="quiz-controls">{assessIndex > 0 && <button className="button-quiet" onClick={() => setAssessIndex((current) => current - 1)}><ChevronLeft size={16} /> {t("learn.back")}</button>}<span>{answeredCount}/{activeQuestions.length}</span>{isLastAssess ? <ActionButton className="button-primary" disabled={assessBusy || answers[assessQuestion.id] === undefined} onClick={() => void submitAssessment()}>{assessBusy ? t("auth.busy") : copy.finish} <ArrowRight size={15} /></ActionButton> : <ActionButton className="button-primary" disabled={answers[assessQuestion.id] === undefined} onClick={() => setAssessIndex((current) => current + 1)}>{copy.next} <ArrowRight size={15} /></ActionButton>}</div>
     </section>
   ) : <div className="surface-card empty-block">{t("learn.noQuestions")}</div>;
 
