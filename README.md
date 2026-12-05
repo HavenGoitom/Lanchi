@@ -59,7 +59,7 @@ Web: React, TypeScript, Vite, React Router, Tailwind CSS, Framer Motion. API: No
 
    The built static app is written to `dist-web/`. The React app source and Vite configuration live in `web/`; the existing Express API remains in `src/`.
 
-The web app is English-first. Mekta chat and the questionnaire/quiz offer Amharic as an additional language; other screens stay in English. Only authentication tokens are stored in browser local storage.
+The web app is English-first. Mekta chat and the questionnaire/quiz offer Amharic as an additional language; other screens stay in English. The short-lived access token is kept in browser local storage, while the long-lived refresh token is stored in an HttpOnly cookie — so users stay signed in across refreshes, restarts, and app closures without entering credentials again.
 
 ## Tests
 
@@ -88,6 +88,11 @@ On first boot, if no admin exists, one is created from `FIRST_ADMIN_EMAIL` and `
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini credentials and model ID. `gemini-flash-latest` is the example model. |
 | `PUBLIC_BASE_URL` | Public API origin used in generated validation links. |
 | `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD` | Initial admin login, used only when no admin account exists. |
+| `ACCESS_TOKEN_TTL` | Lifetime of user access tokens (default `2h`); refreshed automatically. |
+| `REFRESH_TOKEN_TTL_DAYS` | Lifetime of the rotating refresh cookie in days (default `3650`). |
+| `AUTH_COOKIE_NAME` | Name of the HttpOnly refresh cookie (default `lanchy_refresh`). |
+| `COOKIE_SAMESITE`, `COOKIE_SECURE` | Refresh cookie flags; set `SameSite=None` + `Secure` for cross-origin deployments. |
+| `WEB_ORIGIN` | Comma-separated web app origins allowed for credentialed CORS. |
 
 Keep `.env` local and never commit or share it. Start from `.env.example`, replace every placeholder, and use unique randomly generated JWT and encryption secrets in each deployment. The sample `.env.example` contains no live credentials.
 

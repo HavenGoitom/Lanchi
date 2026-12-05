@@ -35,7 +35,19 @@ export async function chat(opts: {
 
   let reply: string;
   try {
-    reply = (await generateText(prompt)).trim();
+    let attempt = 0;
+    do {
+      attempt += 1;
+      try {
+        reply = (await generateText(prompt)).trim();
+        break;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        const isTimeout = /timeout/i.test(msg);
+        if (isTimeout && attempt < 2) continue;
+        throw err;
+      }
+    } while (true);
     if (!reply) {
       reply =
         language === "amharic"

@@ -27,7 +27,8 @@ function nextPhone(): string {
 
 function nextFayda(): string {
   seq += 1;
-  return `FAYDA-${seq}-${Date.now()}`;
+  // Numeric FAN values, up to 16 digits, unique per call.
+  return String(1000000000000000 + seq);
 }
 
 async function registerUser(overrides: Record<string, string> = {}) {
@@ -38,7 +39,7 @@ async function registerUser(overrides: Record<string, string> = {}) {
       name: overrides.name ?? "Test User",
       phone,
       faydaNumber: overrides.faydaNumber ?? nextFayda(),
-      password: overrides.password ?? "secret1",
+      password: overrides.password ?? "Secret1!",
     });
   return { res, phone };
 }
@@ -119,8 +120,8 @@ describe("auth", () => {
   });
 
   it("logs in and fetches me", async () => {
-    const { phone } = await registerUser({ password: "secret1" });
-    const login = await request(app).post("/api/auth/login").send({ phone, password: "secret1" });
+    const { phone } = await registerUser({ password: "Secret1!" });
+    const login = await request(app).post("/api/auth/login").send({ phone, password: "Secret1!" });
     expect(login.status).toBe(200);
     const me = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${login.body.token}`);
     expect(me.status).toBe(200);
@@ -159,6 +160,73 @@ describe("auth", () => {
     expect(out.status).toBe(200);
     const me = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
     expect(me.status).toBe(401);
+  });
+
+  it("rejects a non-numeric Fayda FAN", async () => {
+    const { res } = await registerUser({ faydaNumber: "FAYDA-abc" });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects a Fayda FAN longer than 16 digits", async () => {
+    const { res } = await registerUser({ faydaNumber: "12345678901234567" });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects a duplicate Fayda number", async () => {
+    const faydaNumber = nextFayda();
+    await registerUser({ faydaNumber });
+    const second = await registerUser({ faydaNumber });
+    expect(second.res.status).toBe(409);
+    expect(second.res.body.code).toBe("FAYDA_TAKEN");
+  });
+
+  it("rejects a weak password with clear messages", async () => {
+    const { res } = await registerUser({ password: "weakpass" });
+    expect(res.status).toBe(400);
+    const messages = (res.body.errors as Array<{ message: string }>).map((issue) => issue.message).join(" ");
+    expect(messages).toMatch(/uppercase/i);
+    expect(messages).toMatch(/number/i);
+    expect(messages).toMatch(/special/i);
+  });
+
+  it("auto-logs in on register and renews the session from the refresh cookie", async () => {
+    const agent = request.agent(app);
+    const registered = await agent
+      .post("/api/auth/register")
+      .send({ name: "Ada", phone: nextPhone(), faydaNumber: nextFayda(), password: "Secret1!" });
+    expect(registered.status).toBe(201);
+    expect(registered.body.token).toBeTruthy();
+
+    const renewed = await agent.post("/api/auth/refresh");
+    expect(renewed.status).toBe(200);
+    expect(renewed.body.token).toBeTruthy();
+    const me = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${renewed.body.token}`);
+    expect(me.status).toBe(200);
+  });
+
+  it("rotates refresh tokens and rejects a replayed token", async () => {
+    const registered = await request(app)
+      .post("/api/auth/register")
+      .send({ name: "Ada", phone: nextPhone(), faydaNumber: nextFayda(), password: "Secret1!" });
+    const cookies = (registered.headers["set-cookie"] ?? []) as unknown as string[];
+    const refreshCookie = cookies.find((entry) => entry.startsWith("lanchy_refresh="))!.split(";")[0];
+    const first = await request(app).post("/api/auth/refresh").set("Cookie", refreshCookie);
+    expect(first.status).toBe(200);
+    const replay = await request(app).post("/api/auth/refresh").set("Cookie", refreshCookie);
+    expect(replay.status).toBe(401);
+  });
+
+  it("revokes the session on logout", async () => {
+    const agent = request.agent(app);
+    await agent
+      .post("/api/auth/register")
+      .send({ name: "Ada", phone: nextPhone(), faydaNumber: nextFayda(), password: "Secret1!" });
+    const out = await agent.post("/api/auth/logout");
+    expect(out.status).toBe(200);
+    const renewed = await agent.post("/api/auth/refresh");
+    expect(renewed.status).toBe(401);
   });
 });
 

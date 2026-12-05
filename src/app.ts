@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
+import { env } from "./config/env";
 import { errorHandler } from "./middleware/errorHandler";
 import { rejectIfBlocked, userAuth } from "./middleware/userAuth";
 import { validatePage } from "./controllers/validateController";
@@ -17,7 +18,9 @@ import validateRoutes from "./routes/validateRoutes";
 
 const app = express();
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors());
+const webOrigins = env.WEB_ORIGIN.split(",").map((origin) => origin.trim()).filter(Boolean);
+// Credentials are required so the HttpOnly refresh cookie travels with auth requests.
+app.use(cors({ origin: webOrigins.length ? webOrigins : true, credentials: true }));
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 

@@ -32,7 +32,7 @@ export function extractJson(text: string): unknown {
 
 export async function generateWithSearch(
   prompt: string,
-  timeoutMs = 10_000
+  timeoutMs = 45_000
 ): Promise<string> {
   const ai = client();
   if (!ai) {
@@ -68,7 +68,7 @@ export async function generateWithSearch(
   }
 }
 
-export async function generateText(prompt: string, timeoutMs = 20_000): Promise<string> {
+export async function generateText(prompt: string, timeoutMs = 60_000): Promise<string> {
   const ai = client();
   if (!ai) {
     throw new Error("Gemini is not configured");
